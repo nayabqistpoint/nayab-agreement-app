@@ -15,39 +15,71 @@ class OrderMirrorInvoiceCardUi extends StatelessWidget {
     required this.totalMonths,
     required this.guaranteeText,
   });
-  Widget _summaryRow(
-    String label,
-    String value, {
+  Widget _formulaRow({
+    required String label,
+    required String value,
+    String? hintFormula,
     Color? valueColor,
     bool isBold = false,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3.5),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: isBold ? 14 : 13,
-              fontWeight: isBold ? FontWeight.w900 : FontWeight.w700,
-              color: isBold ? AppColors.textDark : AppColors.textMuted,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: isBold ? 14 : 13,
+                    fontWeight: isBold ? FontWeight.w900 : FontWeight.w700,
+                    color: isBold ? AppColors.textDark : AppColors.textMuted,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: isBold ? 15 : 13.5,
+                  fontWeight: FontWeight.w900,
+                  color: valueColor ?? AppColors.textDark,
+                ),
+              ),
+            ],
           ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: isBold ? 15 : 13.5,
-              fontWeight: FontWeight.w900,
-              color: valueColor ?? AppColors.textDark,
+          if (hintFormula != null && hintFormula.isNotEmpty) ...[
+            const SizedBox(height: 1.5),
+            Text(
+              hintFormula,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primaryEmerald,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
   @override
   Widget build(BuildContext context) {
+    final int qty = invoice.totalPieces;
+    final String contractFormula = (qty > 1 && invoice.isUniformPackage)
+        ? 'حساب: Rs. ${invoice.perPieceContractAmount} فی پیس × $qty پیس = Rs. ${invoice.totalContractAmount}'
+        : (qty > 1
+            ? 'حساب: مختلف مالیت کے $qty آئٹمز کا مجموعی اقساطی پیکج'
+            : 'حساب: 1 پیس کا مکمل اقساطی معاہدہ پیکج');
+    final String markupFormula = invoice.totalCashBase > 0
+        ? 'حساب: کل معاہدہ (Rs. ${invoice.totalContractAmount}) - نقد مالیت (Rs. ${invoice.totalCashBase}) = Rs. ${invoice.installmentMarkupProfit}'
+        : '';
+    final String grandProfitFormula = invoice.hasPurchaseData
+        ? 'تفصیل: نقد بیس منافع (Rs. ${invoice.totalCashProfit}) + اقساطی مارک اپ (Rs. ${invoice.installmentMarkupProfit}) = Rs. ${invoice.grandNetProfit}'
+        : 'تفصیل: کل معاہدہ رقم (Rs. ${invoice.totalContractAmount}) - نقد مالیت (Rs. ${invoice.totalCashBase}) = Rs. ${invoice.grandNetProfit}';
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -115,7 +147,10 @@ class OrderMirrorInvoiceCardUi extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
             decoration: BoxDecoration(
               color: AppColors.warmSubtleSurface,
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(8),
+                topRight: Radius.circular(8),
+              ),
               border: Border.all(color: AppColors.borderLight),
             ),
             child: const Row(
@@ -146,7 +181,7 @@ class OrderMirrorInvoiceCardUi extends StatelessWidget {
                 Expanded(
                   flex: 3,
                   child: Text(
-                    'نقد منافع',
+                    'نقد منافع (بیس)',
                     textAlign: TextAlign.left,
                     style: TextStyle(
                       fontSize: 12,
@@ -158,17 +193,18 @@ class OrderMirrorInvoiceCardUi extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 4),
           ...invoice.lines.map((line) {
             final bool hasProfit = line.unitPurchasePrice > 0;
             final bool isProfitPositive = line.lineCashProfit >= 0;
             return Container(
-              margin: const EdgeInsets.only(bottom: 5),
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.borderLight),
+                border: Border(
+                  left: BorderSide(color: AppColors.borderLight),
+                  right: BorderSide(color: AppColors.borderLight),
+                  bottom: BorderSide(color: AppColors.borderLight),
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -217,9 +253,11 @@ class OrderMirrorInvoiceCardUi extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${line.quantity} × Rs. ${line.unitCashPrice}',
+                          hasProfit
+                              ? '${line.quantity} × Rs. ${line.unitCashPrice} (خرید: ${line.unitPurchasePrice})'
+                              : '${line.quantity} × Rs. ${line.unitCashPrice}',
                           style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 11,
                             fontWeight: FontWeight.w800,
                             color: AppColors.textMuted,
                           ),
@@ -274,41 +312,109 @@ class OrderMirrorInvoiceCardUi extends StatelessWidget {
               ),
             );
           }),
-          const Divider(height: 12, color: AppColors.borderLight),
-          _summaryRow(
-            'مجموعی نقد مالیت (${invoice.totalPieces} پیس):',
-            'Rs. ${invoice.totalCashBase}',
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppColors.warmTintEmerald,
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(8),
+                bottomRight: Radius.circular(8),
+              ),
+              border: Border.all(color: AppColors.primaryEmerald, width: 1.2),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'کل ٹوٹل ($qty پیس)',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.deepForestEmerald,
+                        ),
+                      ),
+                      if (invoice.hasPurchaseData)
+                        Text(
+                          'کل خرید: Rs. ${invoice.totalPurchaseCost}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    'Rs. ${invoice.totalCashBase}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    invoice.hasPurchaseData
+                        ? '${invoice.totalCashProfit >= 0 ? "+" : ""}Rs. ${invoice.totalCashProfit}'
+                        : '—',
+                    textAlign: TextAlign.left,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: !invoice.hasPurchaseData
+                          ? AppColors.textMuted
+                          : (invoice.totalCashProfit >= 0
+                              ? AppColors.successGreen
+                              : AppColors.errorRed),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 14, color: AppColors.borderLight),
+          if (invoice.isUniformPackage && invoice.perPieceContractAmount > 0)
+            _formulaRow(
+              label: 'منتخب پیکج (فی پیس معاہدہ قیمت):',
+              value: 'Rs. ${invoice.perPieceContractAmount} / پیس',
+            ),
+          _formulaRow(
+            label: 'ٹوٹل معاہدہ رقم ($qty پیس):',
+            value: 'Rs. ${invoice.totalContractAmount}',
+            hintFormula: contractFormula,
             isBold: true,
           ),
-          if (invoice.hasPurchaseData)
-            _summaryRow(
-              'کل قیمتِ خرید (لاگت):',
-              'Rs. ${invoice.totalPurchaseCost}',
-            ),
           if (invoice.installmentMarkupProfit > 0)
-            _summaryRow(
-              'اقساطی مارک اپ منافع:',
-              '+ Rs. ${invoice.installmentMarkupProfit}',
+            _formulaRow(
+              label: 'اقساطی مارک اپ منافع (قسطوں کا اضافہ):',
+              value: '+ Rs. ${invoice.installmentMarkupProfit}',
+              hintFormula: markupFormula,
               valueColor: AppColors.primaryEmerald,
+              isBold: true,
             ),
-          _summaryRow(
-            'ٹوٹل معاہدہ رقم:',
-            'Rs. ${invoice.totalContractAmount}',
-            isBold: true,
-          ),
-          _summaryRow(
-            'ایڈوانس وصولی:',
-            'Rs. $advance',
+          _formulaRow(
+            label: 'ایڈوانس وصولی (موقع پر):',
+            value: 'Rs. $advance',
             valueColor: AppColors.successGreen,
           ),
-          _summaryRow(
-            'ماہانہ قسط و ضمانت:',
-            'Rs. $monthly × $totalMonths ماہ ($guaranteeText)',
+          _formulaRow(
+            label: 'ماہانہ قسط و ضمانت:',
+            value: 'Rs. $monthly × $totalMonths ماہ ($guaranteeText)',
             valueColor: AppColors.textDark,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 7),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             decoration: BoxDecoration(
               color: invoice.grandNetProfit >= 0
                   ? AppColors.warmTintEmerald
@@ -321,27 +427,39 @@ class OrderMirrorInvoiceCardUi extends StatelessWidget {
                 width: 1.5,
               ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  invoice.hasPurchaseData
-                      ? '💰 مجموعی خالص منافع (مع قسط):'
-                      : '💰 متوقع اقساطی منافع:',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.textDark,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      '💰 مجموعی خالص منافع:',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                    Text(
+                      'Rs. ${invoice.grandNetProfit}',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: invoice.grandNetProfit >= 0
+                            ? AppColors.successGreen
+                            : AppColors.errorRed,
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 3),
                 Text(
-                  'Rs. ${invoice.grandNetProfit}',
-                  style: TextStyle(
-                    fontSize: 17.5,
-                    fontWeight: FontWeight.w900,
-                    color: invoice.grandNetProfit >= 0
-                        ? AppColors.successGreen
-                        : AppColors.errorRed,
+                  grandProfitFormula,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.deepForestEmerald,
                   ),
                 ),
               ],

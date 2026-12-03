@@ -28,6 +28,8 @@ class OrderInvoiceSummary {
   final int totalCashBase;
   final int totalPurchaseCost;
   final int totalCashProfit;
+  final int perPieceContractAmount;
+  final bool isUniformPackage;
   final int installmentMarkupProfit;
   final int totalContractAmount;
   final int grandNetProfit;
@@ -39,6 +41,8 @@ class OrderInvoiceSummary {
     required this.totalCashBase,
     required this.totalPurchaseCost,
     required this.totalCashProfit,
+    required this.perPieceContractAmount,
+    required this.isUniformPackage,
     required this.installmentMarkupProfit,
     required this.totalContractAmount,
     required this.grandNetProfit,
@@ -80,6 +84,66 @@ class OrderInvoiceCalculatorService {
     } catch (_) {}
     return null;
   }
+  static void _appendUnitsGroupedByPurchase(
+    List<OrderInvoiceLine> targetLines, {
+    required String itemName,
+    required int fallbackUnitSale,
+    required int fallbackUnitPurchase,
+    required List<String> stockIds,
+    required int fallbackQty,
+  }) {
+    if (stockIds.isEmpty) {
+      final int uProfit = fallbackUnitPurchase > 0
+          ? (fallbackUnitSale - fallbackUnitPurchase)
+          : 0;
+      targetLines.add(OrderInvoiceLine(
+        itemName: itemName,
+        hashBadge: '',
+        quantity: fallbackQty,
+        unitCashPrice: fallbackUnitSale,
+        lineCashSubTotal: fallbackUnitSale * fallbackQty,
+        unitPurchasePrice: fallbackUnitPurchase,
+        unitCashProfit: uProfit,
+        lineCashProfit: uProfit * fallbackQty,
+      ));
+      return;
+    }
+    final Map<String, List<PosOrderRecord>> buckets = {};
+    for (final sid in stockIds) {
+      final st = _findStockById(sid);
+      final name = (st?['itemName']?.toString().trim().isNotEmpty == true)
+          ? st!['itemName'].toString().trim()
+          : itemName;
+      final int uSale = (st?['salePrice'] as num?)?.toInt() ?? fallbackUnitSale;
+      final int uPurch =
+          (st?['purchasePrice'] as num?)?.toInt() ?? fallbackUnitPurchase;
+      final key = '$name|$uSale|$uPurch';
+      buckets.putIfAbsent(key, () => <PosOrderRecord>[]).add({
+        'stockId': sid,
+        'itemName': name,
+        'unitSalePrice': uSale,
+        'unitPurchasePrice': uPurch,
+      });
+    }
+    for (final group in buckets.values) {
+      final first = group.first;
+      final int qty = group.length;
+      final int uSale = first['unitSalePrice'] as int;
+      final int uPurch = first['unitPurchasePrice'] as int;
+      final ids = group.map((e) => e['stockId'].toString()).toList();
+      final int uProfit = uPurch > 0 ? (uSale - uPurch) : 0;
+      targetLines.add(OrderInvoiceLine(
+        itemName: first['itemName'].toString(),
+        hashBadge: formatHashBadge(ids),
+        quantity: qty,
+        unitCashPrice: uSale,
+        lineCashSubTotal: uSale * qty,
+        unitPurchasePrice: uPurch,
+        unitCashProfit: uProfit,
+        lineCashProfit: uProfit * qty,
+      ));
+    }
+  }
   static OrderInvoiceSummary buildInvoice(PosOrderRecord order) {
     final int totalContract =
         (order['totalContractAmount'] as num?)?.toInt() ?? 0;
@@ -105,66 +169,31 @@ class OrderInvoiceCalculatorService {
         final int qty =
             ((rawLine['quantity'] as num?)?.toInt() ?? 1).clamp(1, 999);
         final int uSale = (rawLine['unitSalePrice'] as num?)?.toInt() ?? 0;
-        int uPurch = (rawLine['unitPurchasePrice'] as num?)?.toInt() ?? 0;
+        final int uPurch = (rawLine['unitPurchasePrice'] as num?)?.toInt() ?? 0;
         final lineIds = (rawLine['stockIds'] is List)
             ? (rawLine['stockIds'] as List)
                 .map((e) => e.toString().trim())
                 .where((e) => e.isNotEmpty)
                 .toList()
             : <String>[];
-        if (uPurch <= 0 && lineIds.isNotEmpty) {
-          final st = _findStockById(lineIds.first);
-          if (st != null) {
-            uPurch = (st['purchasePrice'] as num?)?.toInt() ?? 0;
-          }
-        }
-        final int subSale = uSale * qty;
-        final int uProfit = uPurch > 0 ? (uSale - uPurch) : 0;
-        final int lineProfit = uProfit * qty;
-        lines.add(OrderInvoiceLine(
+        _appendUnitsGroupedByPurchase(
+          lines,
           itemName: name,
-          hashBadge: formatHashBadge(lineIds),
-          quantity: qty,
-          unitCashPrice: uSale,
-          lineCashSubTotal: subSale,
-          unitPurchasePrice: uPurch,
-          unitCashProfit: uProfit,
-          lineCashProfit: lineProfit,
-        ));
+          fallbackUnitSale: uSale,
+          fallbackUnitPurchase: uPurch,
+          stockIds: lineIds,
+          fallbackQty: qty,
+        );
       }
     } else if (allStockIds.length > 1) {
-      final Map<String, List<PosOrderRecord>> groupedUnits = {};
-      for (final sid in allStockIds) {
-        final st = _findStockById(sid);
-        final name = st?['itemName']?.toString().trim() ?? 'آئٹم';
-        final uSale = (st?['salePrice'] as num?)?.toInt() ?? 0;
-        final uPurch = (st?['purchasePrice'] as num?)?.toInt() ?? 0;
-        final key = '$name|$uSale|$uPurch';
-        groupedUnits.putIfAbsent(key, () => <PosOrderRecord>[]).add({
-          'stockId': sid,
-          'itemName': name,
-          'unitSalePrice': uSale,
-          'unitPurchasePrice': uPurch,
-        });
-      }
-      for (final group in groupedUnits.values) {
-        final first = group.first;
-        final int qty = group.length;
-        final int uSale = first['unitSalePrice'] as int;
-        final int uPurch = first['unitPurchasePrice'] as int;
-        final ids = group.map((e) => e['stockId'].toString()).toList();
-        final int uProfit = uPurch > 0 ? (uSale - uPurch) : 0;
-        lines.add(OrderInvoiceLine(
-          itemName: first['itemName'].toString(),
-          hashBadge: formatHashBadge(ids),
-          quantity: qty,
-          unitCashPrice: uSale,
-          lineCashSubTotal: uSale * qty,
-          unitPurchasePrice: uPurch,
-          unitCashProfit: uProfit,
-          lineCashProfit: uProfit * qty,
-        ));
-      }
+      _appendUnitsGroupedByPurchase(
+        lines,
+        itemName: order['itemName']?.toString().trim() ?? 'آئٹم',
+        fallbackUnitSale: 0,
+        fallbackUnitPurchase: 0,
+        stockIds: allStockIds,
+        fallbackQty: allStockIds.length,
+      );
     } else {
       final String name =
           (order['itemName']?.toString().trim() ?? 'آئٹم').replaceAll(
@@ -172,55 +201,52 @@ class OrderInvoiceCalculatorService {
         '',
       );
       final int qty = ((order['quantity'] as num?)?.toInt() ?? 1).clamp(1, 999);
-      final st =
-          allStockIds.isNotEmpty ? _findStockById(allStockIds.first) : null;
       final int totalBase = (order['baseValue'] as num?)?.toInt() ?? 0;
-      int uSale = (st?['salePrice'] as num?)?.toInt() ?? 0;
-      if (uSale <= 0 && totalBase > 0) {
-        uSale = totalBase ~/ qty;
-      }
-      final int uPurch = (st?['purchasePrice'] as num?)?.toInt() ??
-          (order['purchasePrice'] as num?)?.toInt() ??
-          0;
-      final int uProfit = uPurch > 0 ? (uSale - uPurch) : 0;
-      lines.add(OrderInvoiceLine(
+      final int fallbackUnitSale = totalBase > 0 ? (totalBase ~/ qty) : 0;
+      final int fallbackPurch = (order['purchasePrice'] as num?)?.toInt() ?? 0;
+      _appendUnitsGroupedByPurchase(
+        lines,
         itemName: name,
-        hashBadge: formatHashBadge(allStockIds),
-        quantity: qty,
-        unitCashPrice: uSale,
-        lineCashSubTotal: uSale * qty,
-        unitPurchasePrice: uPurch,
-        unitCashProfit: uProfit,
-        lineCashProfit: uProfit * qty,
-      ));
+        fallbackUnitSale: fallbackUnitSale,
+        fallbackUnitPurchase: fallbackPurch,
+        stockIds: allStockIds,
+        fallbackQty: qty,
+      );
     }
     int sumPieces = 0;
     int sumCashBase = 0;
     int sumPurchase = 0;
     int sumCashProfit = 0;
     bool anyPurchase = false;
+    final Set<int> distinctUnitSales = {};
     for (final l in lines) {
       sumPieces += l.quantity;
       sumCashBase += l.lineCashSubTotal;
+      if (l.unitCashPrice > 0) distinctUnitSales.add(l.unitCashPrice);
       if (l.unitPurchasePrice > 0) {
         anyPurchase = true;
         sumPurchase += (l.unitPurchasePrice * l.quantity);
         sumCashProfit += l.lineCashProfit;
       }
     }
+    final int safePieces = sumPieces > 0 ? sumPieces : 1;
+    final bool isUniform = distinctUnitSales.length <= 1;
+    final int perPieceContract =
+        totalContract > 0 ? (totalContract / safePieces).round() : 0;
     final int markupProfit = (totalContract - sumCashBase) > 0
         ? (totalContract - sumCashBase)
         : 0;
-    final int grandProfit = anyPurchase
-        ? (totalContract - sumPurchase)
-        : markupProfit;
+    final int grandProfit =
+        anyPurchase ? (sumCashProfit + markupProfit) : markupProfit;
     return OrderInvoiceSummary(
       combinedHashBadge: formatHashBadge(allStockIds),
       lines: lines,
-      totalPieces: sumPieces,
+      totalPieces: safePieces,
       totalCashBase: sumCashBase,
       totalPurchaseCost: sumPurchase,
       totalCashProfit: sumCashProfit,
+      perPieceContractAmount: perPieceContract,
+      isUniformPackage: isUniform,
       installmentMarkupProfit: markupProfit,
       totalContractAmount: totalContract,
       grandNetProfit: grandProfit,
