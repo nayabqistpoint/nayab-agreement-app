@@ -25,7 +25,21 @@ class PosOrderFullProfilePage extends StatefulWidget {
 }
 class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
   final PageController _pageController = PageController();
+  final TextEditingController _itemNameEditCtrl = TextEditingController();
   int _activeSlide = 0;
+  @override void initState() { super.initState(); _itemNameEditCtrl.text = _liveOrder['itemName']?.toString() ?? ''; }
+  Future<void> _saveCorrectedItemName(PosOrderRecord o, {bool showSnack = true}) async {
+    final clean = _itemNameEditCtrl.text.trim();
+    if (clean.isEmpty || clean == (o['itemName']?.toString().trim() ?? '')) return;
+    final id = o['id']?.toString() ?? ''; if (id.isEmpty) return;
+    final updated = PosOrderRecord.from(o)..['itemName'] = clean..['updatedAt'] = DateTime.now().toUtc().toIso8601String()..['isSynced'] = false;
+    await HiveBoxManager.putBatch(boxName: BoxNames.shopOrdersBox, entries: {id: updated});
+    if (showSnack && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ ماڈل کا نام درست کر کے محفوظ کر دیا گیا!'), backgroundColor: AppColors.primaryEmerald));
+  }
+  List<String> _getSuggestedModelNames() {
+    final box = HiveBoxManager.getBox(BoxNames.stockBox);
+    return box.values.whereType().where((m) => m['isDeleted'] != true).map((m) => (m['itemName']?.toString() ?? '').trim()).where((s) => s.isNotEmpty).toSet().take(8).toList();
+  }
   PosOrderRecord get _liveOrder {
     final id = widget.order['id']?.toString() ?? '';
     if (id.isNotEmpty) {
@@ -64,14 +78,17 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
     return cat == 'ELECTRONICS' || zone == 'ELECTRONICS';
   }
   Future<void> _openPrefilledStockPurchase(PosOrderRecord o) async {
-    final enriched = TagsBankService.enrichOrderWithStock(o);
+    await _saveCorrectedItemName(o, showSnack: false);
+    final freshOrder = _liveOrder;
+    final correctedName = _itemNameEditCtrl.text.trim().isNotEmpty ? _itemNameEditCtrl.text.trim() : (freshOrder['itemName']?.toString() ?? '');
+    final enriched = TagsBankService.enrichOrderWithStock(freshOrder);
     final int salePrice = (enriched['baseValue'] as num?)?.toInt() ??
         (enriched['salePrice'] as num?)?.toInt() ??
         (enriched['totalContractAmount'] as num?)?.toInt() ??
         0;
     final Map<String, dynamic> prefill = {
       ...enriched,
-      'itemName': o['itemName']?.toString() ?? '',
+      'itemName': correctedName,
       'salePrice': salePrice,
       'imeiNo': '',
       'serialNo': '',
@@ -91,7 +108,7 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
   }
   @override
   void dispose() {
-    _pageController.dispose();
+    _itemNameEditCtrl.dispose(); _pageController.dispose();
     super.dispose();
   }
   List<({String label, String url, IconData fallbackIcon})> _buildPhotoSlides(
@@ -340,6 +357,9 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                                     ),
                                   ],
                                 ),
+                                const SizedBox(height: 8),
+                                Row(children: [Expanded(child: TextField(controller: _itemNameEditCtrl, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900), decoration: InputDecoration(isDense: true, labelText: 'ماڈل / آئٹم کا درست نام (خریداری سے پہلے ترمیم کریں)', filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))))), const SizedBox(width: 6), ElevatedButton(onPressed: () => _saveCorrectedItemName(o), style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryEmerald, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12)), child: const Text('نام محفوظ', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)))]),
+                                if (_getSuggestedModelNames().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: Wrap(spacing: 5, runSpacing: 4, children: _getSuggestedModelNames().map((m) => InkWell(onTap: () => setState(() => _itemNameEditCtrl.text = m), child: Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), border: Border.all(color: AppColors.emeraldPillBorder)), child: Text(m, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primaryEmerald))))).toList())),
                                 const SizedBox(height: 8),
                                 ElevatedButton.icon(
                                   onPressed: () =>

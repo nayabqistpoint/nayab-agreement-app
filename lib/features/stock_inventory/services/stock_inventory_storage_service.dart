@@ -222,6 +222,16 @@ class StockInventoryStorageService {
         : null;
     String? linkedCustomerInfo;
     String? linkedPlanSummary;
+    if (linkedOrderEntry != null && !isOnOrder) {
+      final availUnit = StockMap.from(batchEntries[firstId] as Map);
+      availUnit['status'] = 'RESERVED';
+      availUnit['reservedOrderId'] = linkedOrderEntry.key;
+      availUnit['reservedCustomerInfo'] = linkedCustomerInfo;
+      availUnit['reservedPlanSummary'] = linkedPlanSummary;
+      availUnit['updatedAt'] = TimeStatusService.nowUtcIso();
+      availUnit['isSynced'] = false;
+      await HiveBoxManager.putBatch(boxName: BoxNames.stockBox, entries: {firstId: availUnit});
+    }
     if (linkedOrderEntry != null) {
       final oMap = linkedOrderEntry.data;
       final cName = oMap['customerName']?.toString().trim() ?? '';
@@ -282,16 +292,8 @@ class StockInventoryStorageService {
           : <String, dynamic>{};
       final existingStatus =
           (existingMap['status']?.toString() ?? 'AVAILABLE').toUpperCase();
-      final bool isUnitLinkedToOrder =
-          i == 0 && linkedOrderEntry != null && !isOnOrder;
-      String resolvedStatus;
-      if (isUnitLinkedToOrder) {
-        resolvedStatus = 'RESERVED';
-      } else if (existingStatus == 'RESERVED' || existingStatus == 'SOLD') {
-        resolvedStatus = existingStatus;
-      } else {
-        resolvedStatus = isOnOrder ? 'ON_ORDER' : 'AVAILABLE';
-      }
+      final bool isUnitLinkedToOrder = i == 0 && linkedOrderEntry != null && !isOnOrder;
+      final String resolvedStatus = (existingStatus == 'RESERVED' || existingStatus == 'SOLD') ? existingStatus : (isOnOrder ? 'ON_ORDER' : 'AVAILABLE');
       final String uName = unitValue('itemName', itemName.trim(), i);
       final String uCode =
           isOnOrder ? '' : unitValue('imeiOrSerial', imeiOrSerial.trim(), i);
@@ -354,6 +356,16 @@ class StockInventoryStorageService {
     );
     if (!isEditing) {
       await _updateCounterTo(currentMax);
+    }
+    if (linkedOrderEntry != null && !isOnOrder) {
+      final availUnit = StockMap.from(batchEntries[firstId] as Map);
+      availUnit['status'] = 'RESERVED';
+      availUnit['reservedOrderId'] = linkedOrderEntry.key;
+      availUnit['reservedCustomerInfo'] = linkedCustomerInfo;
+      availUnit['reservedPlanSummary'] = linkedPlanSummary;
+      availUnit['updatedAt'] = TimeStatusService.nowUtcIso();
+      availUnit['isSynced'] = false;
+      await HiveBoxManager.putBatch(boxName: BoxNames.stockBox, entries: {firstId: availUnit});
     }
     if (linkedOrderEntry != null) {
       final orderMap = StockMap.from(linkedOrderEntry.data);
