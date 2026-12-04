@@ -165,7 +165,9 @@ class OrderInvoiceCalculatorService {
         (order['itemsBreakdown'] as List).isNotEmpty) {
       for (final rawLine in (order['itemsBreakdown'] as List)) {
         if (rawLine is! Map) continue;
-        final name = rawLine['itemName']?.toString().trim() ?? 'آئٹم';
+        final orderTopName = (order['itemName']?.toString().trim() ?? '').replaceAll(RegExp(r'\s*\(×\d+\s*پیس\)\s*$'), '');
+        final isSingleLine = (order['itemsBreakdown'] as List).length == 1;
+        final name = (isSingleLine && orderTopName.isNotEmpty) ? orderTopName : (rawLine['itemName']?.toString().trim() ?? 'آئٹم');
         final int qty =
             ((rawLine['quantity'] as num?)?.toInt() ?? 1).clamp(1, 999);
         final int uSale = (rawLine['unitSalePrice'] as num?)?.toInt() ?? 0;

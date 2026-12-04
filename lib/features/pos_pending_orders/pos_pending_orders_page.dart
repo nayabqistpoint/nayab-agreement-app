@@ -6,14 +6,17 @@ import 'components/pos_pending_order_card_ui.dart';
 import 'pos_order_full_profile_page.dart';
 import 'pos_pending_orders_controller.dart';
 import 'services/pos_pending_orders_service.dart';
+
 class PosPendingOrdersPage extends StatefulWidget {
   final String? initialFilter;
   const PosPendingOrdersPage({super.key, this.initialFilter});
   @override
   State<PosPendingOrdersPage> createState() => _PosPendingOrdersPageState();
 }
+
 class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
   late final PosPendingOrdersController _controller;
+
   @override
   void initState() {
     super.initState();
@@ -23,11 +26,13 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
       if (mounted) setState(() {});
     });
   }
+
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
+
   bool _requiresStockPurchaseFirst(PosOrderRecord order) {
     final stockId = order['stockId']?.toString().trim() ?? '';
     final sourceMode = (order['sourceMode']?.toString() ?? '').toUpperCase();
@@ -35,20 +40,27 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
         sourceMode == 'CUSTOM_ESTIMATE' ||
         sourceMode == 'ON_ORDER';
     if (stockId.isEmpty || stockId == 'null') return true;
-    if (isCustom) {
-      final stockBox = HiveBoxManager.getBox(BoxNames.stockBox);
-      final rawStock = stockBox.get(stockId);
-      if (rawStock is Map) {
-        final st = (rawStock['status']?.toString() ?? '').toUpperCase();
-        if (st == 'ON_ORDER' || rawStock['isOnOrder'] == true) {
-          return true;
-        }
-        return false;
+    final stockBox = HiveBoxManager.getBox(BoxNames.stockBox);
+    final rawStock = stockBox.get(stockId);
+    if (rawStock is Map) {
+      final st = (rawStock['status']?.toString() ?? '').toUpperCase();
+      final cat =
+          (rawStock['productCategory']?.toString() ?? 'MOBILE').toUpperCase();
+      final code = cat == 'ELECTRONICS'
+          ? (rawStock['serialNo']?.toString().trim() ?? '')
+          : (rawStock['imeiNo']?.toString().trim() ?? '');
+      if (st == 'ON_ORDER' ||
+          rawStock['isOnOrder'] == true ||
+          rawStock['needsPurchaseVerification'] == true ||
+          code.isEmpty ||
+          code == 'null') {
+        return true;
       }
-      return true;
+      return false;
     }
-    return false;
+    return isCustom;
   }
+
   Future<void> _handleOrderSelection(PosOrderRecord selectedOrder) async {
     final id = selectedOrder['id']?.toString() ?? '';
     final customer = selectedOrder['customerName']?.toString() ?? 'کسٹمر';
@@ -80,6 +92,7 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
       ),
     );
   }
+
   void _confirmDismiss(String orderId, String customerName) {
     showDialog(
       context: context,
@@ -123,6 +136,7 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
       ),
     );
   }
+
   Widget _buildFilterTab(
     String key,
     String label,
@@ -189,6 +203,7 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
       ),
     );
   }
+
   Widget _invoiceRow(String label, String value,
       {Color? valueColor, bool isBold = false}) {
     return Padding(
@@ -220,6 +235,7 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
       ),
     );
   }
+
   Widget _buildCashSaleCard(PosOrderRecord order) {
     final id = order['id']?.toString() ?? '';
     final itemName = order['itemName']?.toString() ?? 'آئٹم';
@@ -403,8 +419,12 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
                   _invoiceRow('کل بیس سیل پرائس:', 'Rs. $totalBaseSalePrice'),
                   if (baseDiff != 0)
                     _invoiceRow(
-                      baseDiff > 0 ? 'بیس سے زائد وصولی:' : 'بیس سے دی گئی رعایت:',
-                      baseDiff > 0 ? '+ Rs. $baseDiff' : '- Rs. ${baseDiff.abs()}',
+                      baseDiff > 0
+                          ? 'بیس سے زائد وصولی:'
+                          : 'بیس سے دی گئی رعایت:',
+                      baseDiff > 0
+                          ? '+ Rs. $baseDiff'
+                          : '- Rs. ${baseDiff.abs()}',
                       valueColor: baseDiff > 0
                           ? AppColors.successGreen
                           : AppColors.pendingOrange,
@@ -441,8 +461,8 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
                     icon: const Icon(Icons.done_all_rounded, size: 18),
                     label: const Text(
                       'تصدیق کریں / پڑھ لیا (بیج صاف کریں)',
-                      style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w900),
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryEmerald,
@@ -461,6 +481,7 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
