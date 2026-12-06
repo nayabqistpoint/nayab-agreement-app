@@ -22,6 +22,10 @@ class CounterDealRecorderService {
     final dealId = 'DEAL_${DateTime.now().millisecondsSinceEpoch}';
     String? orderCustomerPhotoUrl;
     String? orderGuarantorPhotoUrl;
+    String? orderCustCnicFront;
+    String? orderCustCnicBack;
+    String? orderGuarCnicFront;
+    String? orderGuarCnicBack;
     String orderStockId = stockIdFromField;
     List<String> orderStockIds = [];
     String orderGuaranteeLabel = fieldValues['ضمانت']?.trim() ?? '';
@@ -33,6 +37,14 @@ class CounterDealRecorderService {
         if (cu.isNotEmpty && cu != 'null') orderCustomerPhotoUrl = cu;
         final gu = rawOrder['guarantorPhotoUrl']?.toString().trim() ?? '';
         if (gu.isNotEmpty && gu != 'null') orderGuarantorPhotoUrl = gu;
+        final cf = rawOrder['customerCnicFrontUrl']?.toString().trim() ?? '';
+        if (cf.isNotEmpty && cf != 'null') orderCustCnicFront = cf;
+        final cb = rawOrder['customerCnicBackUrl']?.toString().trim() ?? '';
+        if (cb.isNotEmpty && cb != 'null') orderCustCnicBack = cb;
+        final gf = rawOrder['guarantorCnicFrontUrl']?.toString().trim() ?? '';
+        if (gf.isNotEmpty && gf != 'null') orderGuarCnicFront = gf;
+        final gb = rawOrder['guarantorCnicBackUrl']?.toString().trim() ?? '';
+        if (gb.isNotEmpty && gb != 'null') orderGuarCnicBack = gb;
         final sid = rawOrder['stockId']?.toString().trim() ?? '';
         if (sid.isNotEmpty && sid != 'null') orderStockId = sid;
         if (rawOrder['stockIds'] is List) {
@@ -122,6 +134,8 @@ class CounterDealRecorderService {
       isDeleted: false,
     );
     final custMap = customerProfile.toMap();
+    if (orderCustCnicFront != null) custMap['cnicFrontUrl'] = orderCustCnicFront;
+    if (orderCustCnicBack != null) custMap['cnicBackUrl'] = orderCustCnicBack;
     if (guarantorName.isNotEmpty) {
       custMap['linkedGuarantorName'] = guarantorName;
       custMap['linkedGuarantorCnic'] = guarantorCnic;
@@ -160,7 +174,10 @@ class CounterDealRecorderService {
         createdAt: existingG?.createdAt ?? now,
         isDeleted: false,
       );
-      profileUpdates[guarantorKey] = guarantorProfile.toMap();
+      final gMap = guarantorProfile.toMap();
+      if (orderGuarCnicFront != null) gMap['cnicFrontUrl'] = orderGuarCnicFront;
+      if (orderGuarCnicBack != null) gMap['cnicBackUrl'] = orderGuarCnicBack;
+      profileUpdates[guarantorKey] = gMap;
     }
     final supplierRaw = enrichedSnapshot['سپلائر']?.trim() ?? '';
     if (supplierRaw.isNotEmpty) {

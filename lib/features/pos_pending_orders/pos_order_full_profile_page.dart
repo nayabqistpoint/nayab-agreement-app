@@ -199,6 +199,22 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
         fallbackIcon: Icons.shield_outlined,
       ));
     }
+    final cFront = o['customerCnicFrontUrl']?.toString().trim() ?? '';
+    if (cFront.isNotEmpty && cFront != 'null') {
+      slides.add((label: 'خریدار CNIC (فرنٹ)', url: cFront, fallbackIcon: Icons.credit_card_rounded));
+    }
+    final cBack = o['customerCnicBackUrl']?.toString().trim() ?? '';
+    if (cBack.isNotEmpty && cBack != 'null') {
+      slides.add((label: 'خریدار CNIC (بیک)', url: cBack, fallbackIcon: Icons.credit_card_outlined));
+    }
+    final gFront = o['guarantorCnicFrontUrl']?.toString().trim() ?? '';
+    if (gFront.isNotEmpty && gFront != 'null') {
+      slides.add((label: 'ضامن CNIC (فرنٹ)', url: gFront, fallbackIcon: Icons.credit_card_rounded));
+    }
+    final gBack = o['guarantorCnicBackUrl']?.toString().trim() ?? '';
+    if (gBack.isNotEmpty && gBack != 'null') {
+      slides.add((label: 'ضامن CNIC (بیک)', url: gBack, fallbackIcon: Icons.credit_card_outlined));
+    }
     return slides;
   }
 

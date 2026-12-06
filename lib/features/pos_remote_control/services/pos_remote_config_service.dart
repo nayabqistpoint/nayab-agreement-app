@@ -308,6 +308,36 @@ class PosRemoteConfigService {
     });
     return devices;
   }
+  static Future<void> updateSecurityFlagsImmediately({
+    bool? requireDeviceActivation,
+    bool? geofenceEnabled,
+  }) async {
+    final now = TimeStatusService.nowUtcIso();
+    final current = getFullConfig();
+    if (requireDeviceActivation != null) {
+      current['requireDeviceActivation'] = requireDeviceActivation;
+    }
+    if (geofenceEnabled != null) {
+      current['geofenceEnabled'] = geofenceEnabled;
+    }
+    current['id'] = configDocId;
+    current['updatedAt'] = now;
+    current['isSynced'] = false;
+    await HiveBoxManager.putBatch(
+      boxName: BoxNames.appConfigBox,
+      entries: {configDocId: current},
+    );
+    try {
+      await FirebaseFirestore.instance
+          .collection(BoxNames.appConfigBox)
+          .doc(configDocId)
+          .set({
+        'requireDeviceActivation': ?requireDeviceActivation,
+        'geofenceEnabled': ?geofenceEnabled,
+        'updatedAt': now,
+      }, SetOptions(merge: true));
+    } catch (_) {}
+  }
   static Future<void> setDeviceStatus({
     required String deviceId,
     required String status,

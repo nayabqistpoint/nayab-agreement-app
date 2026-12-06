@@ -62,11 +62,13 @@ The content is organized as follows:
           screen_protector_service.dart
         services/
           cloudinary_image_helper.dart
+          cnic_ocr_parser_service.dart
           permanent_image_cache_service.dart
           pos_cloudinary_service.dart
         time/
           time_status_service.dart
         widgets/
+          cnic_capture_and_autofill_card_ui.dart
           filter_pill_chip_ui.dart
           portable_image_ui.dart
           selfie_capture_card_ui.dart
@@ -78,6 +80,7 @@ The content is organized as follows:
           components/
             advance_option_filter_bar_ui.dart
             bill_style_schedule_header_ui.dart
+            cash_sale_receipt_modal_ui.dart
             custom_advance_input_box_ui.dart
             custom_estimate_hero_card_ui.dart
             detail_app_bar_ui.dart
@@ -117,6 +120,7 @@ The content is organized as follows:
           components/
             admin_override_pin_dialog_ui.dart
             bank_cheque_input_box_ui.dart
+            collapsible_step_card_ui.dart
             customer_quick_info_box_ui.dart
             grace_period_note_ui.dart
             guarantor_info_card_ui.dart
@@ -520,7 +524,7 @@ class _DeviceActivationGateUiState extends State<DeviceActivationGateUi> {
         _isChecking = false;
         _isErrorNotice = false;
         _inlineNotice =
-            '✅ رسائی کی درخواست "$name" کے نام سے ایڈمن کو بھیج دی گئی ہے!';
+            '✅ رسائی کی درخواست "$name" کے نام سے نایاب قسط پوائنٹ کی انتظامیہ کو بھیج دی گئی ہے!';
       });
     }
   }
@@ -529,7 +533,7 @@ class _DeviceActivationGateUiState extends State<DeviceActivationGateUi> {
     setState(() {
       _isCopied = true;
       _isErrorNotice = false;
-      _inlineNotice = '✅ ڈیوائس ID کاپی ہو گئی: $deviceId';
+      _inlineNotice = '✅ ڈیوائس کوڈ کاپی ہو گیا: $deviceId';
     });
   }
   @override
@@ -539,14 +543,14 @@ class _DeviceActivationGateUiState extends State<DeviceActivationGateUi> {
       builder: (context, _, _) {
         final bool lockRequired =
             DeviceLicenseService.isDeviceLockEnabledInConfig();
-        if (!lockRequired) {
-          return widget.child;
-        }
         return ValueListenableBuilder(
           valueListenable: HiveBoxManager.listenToBox(BoxNames.posDevicesBox),
           builder: (context, _, _) {
             final status = DeviceLicenseService.getCurrentLicenseStatus();
             if (status == 'ACTIVE') {
+              return widget.child;
+            }
+            if (!lockRequired && status != 'REVOKED') {
               return widget.child;
             }
             final deviceId = DeviceLicenseService.getOrCreateDeviceId();
@@ -585,7 +589,7 @@ class _DeviceActivationGateUiState extends State<DeviceActivationGateUi> {
                           const SizedBox(height: 12),
                           Text(
                             isRevoked
-                                ? 'اس ڈیوائس کی رسائی معطل کر دی گئی ہے'
+                                ? 'نایاب قسط پوائنٹ — سروس معطل'
                                 : 'نایاب قسط پوائنٹ — ڈیوائس تصدیق درکار',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -599,8 +603,8 @@ class _DeviceActivationGateUiState extends State<DeviceActivationGateUi> {
                           const SizedBox(height: 8),
                           Text(
                             isRevoked
-                                ? 'انتظامیہ نے اس موبائل کا لائسنس بلاک کر دیا ہے۔ مزید معلومات کے لیے ایڈمن سے رابطہ کریں۔'
-                                : 'یہ ایپ صرف مجاز عملے کے موبائلز پر چل سکتی ہے۔ نیچے اپنا نام لکھیں اور ڈیوائس کوڈ ایڈمن کو بھیجیں:',
+                                ? 'نایاب قسط پوائنٹ کی انتظامیہ کی جانب سے اس ڈیوائس کی سروس معطل / بلاک کر دی گئی ہے۔ دوبارہ رسائی کی درخواست بھیجنے کے لیے نیچے اپنا نیا نام لکھ کر درخواست ارسال کریں:'
+                                : 'یہ ایپ صرف مجاز عملے کے موبائلز پر چل سکتی ہے۔ نیچے اپنا نام لکھیں اور منظوری کے لیے درخواست بھیجیں:',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 14,
@@ -676,56 +680,62 @@ class _DeviceActivationGateUiState extends State<DeviceActivationGateUi> {
                               ),
                             ),
                           ],
-                          if (!isRevoked) ...[
-                            const SizedBox(height: 14),
-                            TextField(
-                              controller: _nameCtrl,
-                              textAlign: TextAlign.right,
-                              style: const TextStyle(
-                                fontSize: 15.5,
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _nameCtrl,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w900,
+                            ),
+                            decoration: InputDecoration(
+                              labelText:
+                                  'اپنا نام / کاؤنٹر کا نام لکھیں (لازمی)*',
+                              labelStyle: const TextStyle(
                                 fontWeight: FontWeight.w900,
+                                color: AppColors.textDark,
                               ),
-                              decoration: InputDecoration(
-                                labelText:
-                                    'اپنا نام / کاؤنٹر کا نام لکھیں (لازمی)*',
-                                labelStyle: const TextStyle(
+                              suffixIcon: IconButton(
+                                icon: const Icon(Icons.clear_rounded, size: 19),
+                                onPressed: () => _nameCtrl.clear(),
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              filled: true,
+                              fillColor: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: _isChecking ? null : _sendRequest,
+                              icon: const Icon(Icons.send_rounded, size: 18),
+                              label: Text(
+                                _isChecking
+                                    ? 'رابطہ ہو رہا ہے...'
+                                    : (isRevoked
+                                        ? 'دوبارہ رسائی کی درخواست بھیجیں'
+                                        : 'رسائی کی درخواست بھیجیں'),
+                                style: const TextStyle(
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w900,
-                                  color: AppColors.textDark,
                                 ),
-                                border: OutlineInputBorder(
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: isRevoked
+                                    ? AppColors.errorRed
+                                    : AppColors.primaryEmerald,
+                                foregroundColor: Colors.white,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                filled: true,
-                                fillColor: Colors.white,
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                onPressed: _isChecking ? null : _sendRequest,
-                                icon: const Icon(Icons.send_rounded, size: 18),
-                                label: Text(
-                                  _isChecking
-                                      ? 'رابطہ ہو رہا ہے...'
-                                      : 'رسائی کی درخواست / اسٹیٹس چیک کریں',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primaryEmerald,
-                                  foregroundColor: Colors.white,
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 14),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ],
                       ),
                     ),
@@ -1008,6 +1018,92 @@ class CloudinaryImageHelper {
 }
 </file>
 
+<file path="../nayab_shop_pos/lib/core/services/cnic_ocr_parser_service.dart">
+import 'package:flutter/foundation.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+class CnicParsedFields {
+  final String? cnicNumber;
+  final String? name;
+  final String? fatherName;
+  final String? address;
+  const CnicParsedFields({
+    this.cnicNumber,
+    this.name,
+    this.fatherName,
+    this.address,
+  });
+}
+class CnicOcrParserService {
+  static Future<CnicParsedFields> parseFromImagePath(
+    String pathOrDataUrl, {
+    required bool isFront,
+  }) async {
+    if (kIsWeb ||
+        pathOrDataUrl.trim().isEmpty ||
+        pathOrDataUrl.startsWith('data:') ||
+        pathOrDataUrl.startsWith('http')) {
+      return const CnicParsedFields();
+    }
+    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+    try {
+      final inputImage = InputImage.fromFilePath(pathOrDataUrl.trim());
+      final recognized = await recognizer.processImage(inputImage);
+      final rawText = recognized.text;
+      if (rawText.trim().isEmpty) return const CnicParsedFields();
+      final cnicMatch = RegExp(r'\b\d{5}-\d{7}-\d\b').firstMatch(rawText);
+      final String? cnic = cnicMatch?.group(0);
+      final lines = recognized.blocks
+          .expand((b) => b.lines)
+          .map((l) => l.text.trim())
+          .where((l) => l.isNotEmpty)
+          .toList();
+      String? extractedName;
+      String? extractedFather;
+      String? extractedAddress;
+      for (int i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        final lower = line.toLowerCase();
+        if (isFront) {
+          if (lower == 'name' && i + 1 < lines.length) {
+            extractedName = _cleanAlphaLine(lines[i + 1]);
+          } else if (lower.startsWith('name:') || lower.startsWith('name ')) {
+            final inline = line.replaceFirst(RegExp(r'^name[:\s]*', caseSensitive: false), '');
+            if (inline.trim().length > 2) extractedName = _cleanAlphaLine(inline);
+          }
+          if ((lower.contains('father') || lower.contains('husband')) &&
+              !lower.contains('identity') &&
+              i + 1 < lines.length) {
+            extractedFather = _cleanAlphaLine(lines[i + 1]);
+          } else if (lower.startsWith('father name:') || lower.startsWith('husband name:')) {
+            final inline = line.replaceFirst(RegExp(r'^(father|husband)\s*name[:\s]*', caseSensitive: false), '');
+            if (inline.trim().length > 2) extractedFather = _cleanAlphaLine(inline);
+          }
+        } else {
+          if (lower.contains('address') && i + 1 < lines.length) {
+            final addrParts = lines.skip(i + 1).take(2).join(' ');
+            if (addrParts.trim().length > 4) extractedAddress = addrParts.trim();
+          }
+        }
+      }
+      return CnicParsedFields(
+        cnicNumber: cnic,
+        name: extractedName,
+        fatherName: extractedFather,
+        address: extractedAddress,
+      );
+    } catch (_) {
+      return const CnicParsedFields();
+    } finally {
+      await recognizer.close();
+    }
+  }
+  static String? _cleanAlphaLine(String input) {
+    final cleaned = input.replaceAll(RegExp(r'[^a-zA-Z\s\.]'), '').trim();
+    return cleaned.length >= 3 ? cleaned : null;
+  }
+}
+</file>
+
 <file path="../nayab_shop_pos/lib/core/services/permanent_image_cache_service.dart">
 import 'dart:convert';
 import 'dart:io';
@@ -1122,6 +1218,8 @@ class PosCloudinaryService {
   static Future<String?> uploadCustomerSelfie({
     required String customerCnic,
     required String pathOrDataUrl,
+    String subFolder = 'profile',
+    String filePrefix = 'selfie',
   }) async {
     final clean = pathOrDataUrl.trim();
     if (clean.isEmpty) return null;
@@ -1139,12 +1237,12 @@ class PosCloudinaryService {
       }
       final cleanCnic = customerCnic.replaceAll(RegExp(r'[^0-9]'), '');
       final folderCnic = cleanCnic.isEmpty ? 'temp_customers' : cleanCnic;
-      final fullFolder = '$rootFolder/customers/$folderCnic/profile';
+      final fullFolder = '$rootFolder/customers/$folderCnic/$subFolder';
       final request = http.MultipartRequest('POST', _uploadUri)
         ..fields['upload_preset'] = uploadPreset
         ..fields['folder'] = fullFolder
         ..fields['public_id'] =
-            'selfie_${DateTime.now().millisecondsSinceEpoch}';
+            '${filePrefix}_${DateTime.now().millisecondsSinceEpoch}';
       request.files.add(
         http.MultipartFile.fromBytes(
           'file',
@@ -1175,6 +1273,290 @@ class TimeStatusService {
     return DateTime.now().toUtc().toIso8601String();
   }
   static String get currentTimestamp => nowUtcIso();
+}
+</file>
+
+<file path="../nayab_shop_pos/lib/core/widgets/cnic_capture_and_autofill_card_ui.dart">
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import '../constants/app_colors.dart';
+import '../services/cnic_ocr_parser_service.dart';
+import 'portable_image_ui.dart';
+class CnicCaptureAndAutofillCardUi extends StatefulWidget {
+  final String partyTitle;
+  final String? frontPath;
+  final String? backPath;
+  final ValueChanged<String?> onFrontChanged;
+  final ValueChanged<String?> onBackChanged;
+  final TextEditingController nameCtrl;
+  final TextEditingController fatherNameCtrl;
+  final TextEditingController cnicCtrl;
+  final TextEditingController addressCtrl;
+  final Color accentColor;
+  const CnicCaptureAndAutofillCardUi({
+    super.key,
+    required this.partyTitle,
+    required this.frontPath,
+    required this.backPath,
+    required this.onFrontChanged,
+    required this.onBackChanged,
+    required this.nameCtrl,
+    required this.fatherNameCtrl,
+    required this.cnicCtrl,
+    required this.addressCtrl,
+    this.accentColor = AppColors.primaryEmerald,
+  });
+  @override
+  State<CnicCaptureAndAutofillCardUi> createState() =>
+      _CnicCaptureAndAutofillCardUiState();
+}
+class _CnicCaptureAndAutofillCardUiState
+    extends State<CnicCaptureAndAutofillCardUi> {
+  bool _isScanning = false;
+  String? _scanBanner;
+  Future<void> _captureSide({
+    required bool isFront,
+    required ImageSource source,
+  }) async {
+    try {
+      final picker = ImagePicker();
+      final XFile? file = await picker.pickImage(
+        source: source,
+        preferredCameraDevice: CameraDevice.rear,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      if (kIsWeb) {
+        final bytes = await file.readAsBytes();
+        final dataUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+        if (isFront) {
+          widget.onFrontChanged(dataUrl);
+        } else {
+          widget.onBackChanged(dataUrl);
+        }
+        setState(() => _scanBanner = '✅ شناختی کارڈ تصویر محفوظ ہو گئی (براؤزر پر دستی اندراج کریں)۔');
+        return;
+      }
+      if (isFront) {
+        widget.onFrontChanged(file.path);
+      } else {
+        widget.onBackChanged(file.path);
+      }
+      setState(() {
+        _isScanning = true;
+        _scanBanner = '🔍 کارڈ پڑھا جا رہا ہے...';
+      });
+      final parsed = await CnicOcrParserService.parseFromImagePath(
+        file.path,
+        isFront: isFront,
+      );
+      int filledCount = 0;
+      if (parsed.cnicNumber != null && parsed.cnicNumber!.isNotEmpty) {
+        widget.cnicCtrl.text = parsed.cnicNumber!;
+        filledCount++;
+      }
+      if (parsed.name != null &&
+          parsed.name!.isNotEmpty &&
+          widget.nameCtrl.text.trim().isEmpty) {
+        widget.nameCtrl.text = parsed.name!;
+        filledCount++;
+      }
+      if (parsed.fatherName != null &&
+          parsed.fatherName!.isNotEmpty &&
+          widget.fatherNameCtrl.text.trim().isEmpty) {
+        widget.fatherNameCtrl.text = parsed.fatherName!;
+        filledCount++;
+      }
+      if (parsed.address != null &&
+          parsed.address!.isNotEmpty &&
+          widget.addressCtrl.text.trim().isEmpty) {
+        widget.addressCtrl.text = parsed.address!;
+        filledCount++;
+      }
+      if (!mounted) return;
+      setState(() {
+        _isScanning = false;
+        _scanBanner = filledCount > 0
+            ? '✅ کارڈ سکین مکمل ($filledCount خانے آٹو-فِل ہو گئے — نیچے چیک/درست کر سکتے ہیں)'
+            : '✅ تصویر محفوظ ہو گئی (املا یا اردو کوائف نیچے خانوں میں چیک کر لیں)';
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isScanning = false;
+          _scanBanner = null;
+        });
+      }
+    }
+  }
+  Widget _sideBox({
+    required String label,
+    required String? path,
+    required bool isFront,
+  }) {
+    final hasImg = path != null && path.trim().isNotEmpty;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: AppColors.cardSurface,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(
+            color: hasImg ? widget.accentColor : AppColors.borderLight,
+            width: hasImg ? 1.4 : 1.0,
+          ),
+        ),
+        child: Column(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Container(
+                height: 64,
+                width: double.infinity,
+                color: AppColors.warmSubtleSurface,
+                child: hasImg
+                    ? PortableImageUi(
+                        pathOrUrl: path.trim(),
+                        fit: BoxFit.cover,
+                        fallbackIcon: Icons.credit_card_rounded,
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.credit_card_outlined,
+                              size: 24, color: widget.accentColor),
+                          Text(
+                            label,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                InkWell(
+                  onTap: () => _captureSide(
+                      isFront: isFront, source: ImageSource.camera),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: widget.accentColor,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.camera_alt_rounded,
+                            size: 13, color: Colors.white),
+                        SizedBox(width: 3),
+                        Text('کیمرہ',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900)),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                InkWell(
+                  onTap: () => _captureSide(
+                      isFront: isFront, source: ImageSource.gallery),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.warmTintEmerald,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: widget.accentColor),
+                    ),
+                    child: Icon(Icons.photo_library_outlined,
+                        size: 14, color: widget.accentColor),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.emeraldPillBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.document_scanner_outlined,
+                  size: 18, color: widget.accentColor),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  '${widget.partyTitle} شناختی کارڈ سکین (فرنٹ و بیک):',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    color: widget.accentColor,
+                  ),
+                ),
+              ),
+              if (_isScanning)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              _sideBox(
+                label: 'فرنٹ سائیڈ (Front)',
+                path: widget.frontPath,
+                isFront: true,
+              ),
+              const SizedBox(width: 7),
+              _sideBox(
+                label: 'بیک سائیڈ (Back)',
+                path: widget.backPath,
+                isFront: false,
+              ),
+            ],
+          ),
+          if (_scanBanner != null) ...[
+            const SizedBox(height: 5),
+            Text(
+              _scanBanner!,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: widget.accentColor,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 </file>
 
@@ -1828,6 +2210,123 @@ class BillStyleScheduleHeaderUi extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+</file>
+
+<file path="../nayab_shop_pos/lib/features/device_plan_detail/components/cash_sale_receipt_modal_ui.dart">
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/constants/app_colors.dart';
+import '../services/calculator_config_service.dart';
+class CashSaleReceiptModalUi {
+  static Future<void> show(
+    BuildContext context, {
+    required Map<String, dynamic> receipt,
+  }) async {
+    final shopName = CalculatorConfigService().getConfig().shopName;
+    final receiptId = receipt['id']?.toString() ?? '';
+    final itemName = receipt['itemName']?.toString() ?? '';
+    final imei = receipt['imeiNo']?.toString() ?? '';
+    final total = receipt['totalContractAmount'] ?? 0;
+    final custName = receipt['customerName']?.toString() ?? 'نقد کسٹمر';
+    final custPhone = receipt['customerPhone']?.toString().trim() ?? '';
+    final dateStr = (receipt['createdAt']?.toString() ?? '').split('T').first;
+    final msg = StringBuffer()
+      ..writeln('🧾 *$shopName — نقد فروخت رسید*')
+      ..writeln('رسید نمبر: $receiptId')
+      ..writeln('تاریخ: $dateStr')
+      ..writeln('خریدار: $custName')
+      ..writeln('آئٹم: $itemName')
+      ..writeln(imei.isNotEmpty ? 'IMEI / سیریل: $imei' : '')
+      ..writeln('کل نقد ادائیگی: *Rs. $total*')
+      ..writeln('خریداری کا شکریہ!');
+    Future<void> sendWhatsApp() async {
+      final digits = custPhone.replaceAll(RegExp(r'[^0-9]'), '');
+      if (digits.length < 10) return;
+      final intl = digits.startsWith('0')
+          ? '92${digits.substring(1)}'
+          : (digits.startsWith('92') ? digits : '92$digits');
+      final uri = Uri.parse(
+          'https://wa.me/$intl?text=${Uri.encodeComponent(msg.toString())}');
+      try {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {}
+    }
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: AppColors.cardSurface,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              const Icon(Icons.check_circle_rounded,
+                  color: AppColors.successGreen, size: 26),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'نقد فروخت رسید ($receiptId)',
+                  style: const TextStyle(
+                      fontSize: 16.5, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: AppColors.pistachioHighlightDecoration(radius: 10),
+                child: SelectableText(
+                  msg.toString().trim(),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.45,
+                    color: AppColors.textDark,
+                  ),
+                ),
+              ),
+              if (custPhone.replaceAll(RegExp(r'[^0-9]'), '').length >= 10) ...[
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: sendWhatsApp,
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: Text(
+                    'واٹس ایپ پر رسید بھیجیں ($custPhone)',
+                    style: const TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.w900),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.successGreen,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text(
+                'بند کریں',
+                style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.primaryEmerald),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -3129,20 +3628,30 @@ class _HeroImageSwiperUiState extends State<HeroImageSwiperUi> {
 <file path="../nayab_shop_pos/lib/features/device_plan_detail/components/individual_plan_row_ui.dart">
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
-class IndividualPlanRowUi extends StatelessWidget {
+import '../../order_receipt/services/security_barrier_service.dart';
+import '../services/calculator_config_service.dart';
+class IndividualPlanRowUi extends StatefulWidget {
   final Map<String, dynamic> plan;
   final VoidCallback onOrderTap;
   final bool isLocked;
   final String lockedLabel;
+  final int totalBaseValue;
   const IndividualPlanRowUi({
     super.key,
     required this.plan,
     required this.onOrderTap,
     this.isLocked = false,
     this.lockedLabel = 'بُک شدہ',
+    this.totalBaseValue = 0,
   });
   @override
+  State<IndividualPlanRowUi> createState() => _IndividualPlanRowUiState();
+}
+class _IndividualPlanRowUiState extends State<IndividualPlanRowUi> {
+  bool _isExpanded = false;
+  @override
   Widget build(BuildContext context) {
+    final plan = widget.plan;
     final bool isCheque = plan['guarantee'] == 'BANK_CHEQUE';
     final bool hasAdv = plan['hasAdvance'] as bool;
     final int advance = plan['advance'] as int;
@@ -3150,12 +3659,24 @@ class IndividualPlanRowUi extends StatelessWidget {
     final int months = plan['months'] as int;
     final int totalContractPrice = (plan['totalContract'] as int?) ??
         (advance + (monthly * (months - 1)));
+    final String zoneType = (plan['zoneType']?.toString() ?? 'MOBILE').toUpperCase();
+    final config = CalculatorConfigService().getConfig();
+    final int maxRisk = config.maxRiskForZone(zoneType);
+    final int netRisk = (widget.totalBaseValue - advance) > 0
+        ? (widget.totalBaseValue - advance)
+        : 0;
+    final bool isOverRisk = maxRisk > 0 && netRisk > maxRisk;
+    final String oneLineCondition = SecurityBarrierService.buildOneLineConditionSummary(
+      config: config,
+      zoneType: zoneType,
+      isChequePlan: isCheque,
+      isZeroAdvance: !hasAdv,
+    );
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
       decoration: AppColors.primaryCardDecoration(
-        bgColor: isLocked ? AppColors.warmSubtleSurface : AppColors.cardSurface,
-        borderColor: isLocked
+        bgColor: widget.isLocked ? AppColors.warmSubtleSurface : AppColors.cardSurface,
+        borderColor: widget.isLocked
             ? AppColors.borderLight
             : (isCheque
                 ? AppColors.emeraldPillBorder
@@ -3163,105 +3684,215 @@ class IndividualPlanRowUi extends StatelessWidget {
         radius: 13,
         borderWidth: 1.4,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              color: isCheque
-                  ? AppColors.warmTintEmerald
-                  : AppColors.infoIndigoBg,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isCheque
-                    ? AppColors.emeraldPillBorder
-                    : AppColors.infoIndigoBorder,
-              ),
-            ),
-            child: Icon(
-              isCheque ? Icons.account_balance_rounded : Icons.balance_rounded,
-              size: 22,
-              color: isCheque
-                  ? AppColors.primaryEmerald
-                  : AppColors.infoIndigoText,
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 11, 10, 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: isCheque
+                        ? AppColors.warmTintEmerald
+                        : AppColors.infoIndigoBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isCheque
+                          ? AppColors.emeraldPillBorder
+                          : AppColors.infoIndigoBorder,
+                    ),
+                  ),
+                  child: Icon(
+                    isCheque ? Icons.account_balance_rounded : Icons.balance_rounded,
+                    size: 22,
+                    color: isCheque
+                        ? AppColors.primaryEmerald
+                        : AppColors.infoIndigoText,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '$months ماہ کی مدت',
+                            style: AppColors.cardHeadingStyle,
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2.5,
+                            ),
+                            decoration: AppColors.pistachioHighlightDecoration(radius: 6),
+                            child: Text(
+                              'کل: Rs. $totalContractPrice',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.deepForestEmerald,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isCheque
+                                  ? AppColors.warmTintEmerald
+                                  : AppColors.infoIndigoBg,
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              isCheque ? 'بینک چیک' : 'اسٹام پرنوٹ',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w900,
+                                color: isCheque
+                                    ? AppColors.primaryEmerald
+                                    : AppColors.infoIndigoText,
+                              ),
+                            ),
+                          ),
+                          const Text(
+                            '•',
+                            style: TextStyle(
+                              color: AppColors.textDark,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            hasAdv ? 'ایڈوانس: Rs. $advance' : '⭐ بغیر ایڈوانس',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              color: hasAdv
+                                  ? AppColors.reservedAccent
+                                  : AppColors.successGreen,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      InkWell(
+                        onTap: () => setState(() => _isExpanded = !_isExpanded),
+                        borderRadius: BorderRadius.circular(6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: isOverRisk
+                                ? const Color(0xFFFEF2F2)
+                                : AppColors.warmSubtleSurface,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: isOverRisk
+                                  ? AppColors.errorRed.withValues(alpha: 0.6)
+                                  : AppColors.borderLight,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isOverRisk
+                                    ? Icons.warning_amber_rounded
+                                    : Icons.info_outline_rounded,
+                                size: 14,
+                                color: isOverRisk
+                                    ? AppColors.errorRed
+                                    : AppColors.primaryEmerald,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                isOverRisk ? 'شرائط و رسک حد' : 'پیکج شرائط',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: isOverRisk
+                                      ? AppColors.errorRed
+                                      : AppColors.primaryEmerald,
+                                ),
+                              ),
+                              Icon(
+                                _isExpanded
+                                    ? Icons.keyboard_arrow_up_rounded
+                                    : Icons.keyboard_arrow_down_rounded,
+                                size: 16,
+                                color: isOverRisk
+                                    ? AppColors.errorRed
+                                    : AppColors.primaryEmerald,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '$months ماہ کی مدت',
-                      style: AppColors.cardHeadingStyle,
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2.5,
-                      ),
-                      decoration: AppColors.pistachioHighlightDecoration(radius: 6),
-                      child: Text(
-                        'کل: Rs. $totalContractPrice',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.deepForestEmerald,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Wrap(
-                  spacing: 5,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isCheque
-                            ? AppColors.warmTintEmerald
-                            : AppColors.infoIndigoBg,
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        isCheque ? 'بینک چیک' : 'اسٹام پرنوٹ',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                          color: isCheque
-                              ? AppColors.primaryEmerald
-                              : AppColors.infoIndigoText,
-                        ),
+                      'Rs. $monthly',
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.primaryEmerald,
                       ),
                     ),
                     const Text(
-                      '•',
+                      'ماہانہ قسط',
                       style: TextStyle(
+                        fontSize: 11.5,
                         color: AppColors.textDark,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Text(
-                      hasAdv ? 'ایڈوانس: Rs. $advance' : '⭐ بغیر ایڈوانس',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: hasAdv
-                            ? AppColors.reservedAccent
-                            : AppColors.successGreen,
+                    const SizedBox(height: 5),
+                    ElevatedButton(
+                      onPressed: widget.isLocked ? null : widget.onOrderTap,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: widget.isLocked
+                            ? Colors.grey.shade400
+                            : AppColors.primaryEmerald,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 7.5,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: Text(
+                        widget.isLocked
+                            ? (widget.lockedLabel.isNotEmpty ? widget.lockedLabel : 'بُک شدہ')
+                            : 'منتخب کریں',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
                   ],
@@ -3269,55 +3900,46 @@ class IndividualPlanRowUi extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 7),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Rs. $monthly',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primaryEmerald,
+          if (_isExpanded)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: isOverRisk
+                    ? const Color(0xFFFEF2F2)
+                    : AppColors.warmSubtleSurface,
+                border: const Border(top: BorderSide(color: AppColors.borderLight)),
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(11.5),
+                  bottomRight: Radius.circular(11.5),
                 ),
               ),
-              const Text(
-                'ماہانہ قسط',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: AppColors.textDark,
-                  fontWeight: FontWeight.w800,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    oneLineCondition,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.textDark,
+                      height: 1.35,
+                    ),
+                  ),
+                  if (isOverRisk) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '⚠️ رسک الرٹ: ادھار رقم (Rs. $netRisk) مقررہ حد (Rs. $maxRisk) سے زائد ہے؛ ایڈوانس بڑھائیں یا ایڈمن PIN درکار ہوگا۔',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.errorRed,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 5),
-              ElevatedButton(
-                onPressed: isLocked ? null : onOrderTap,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: isLocked
-                      ? Colors.grey.shade400
-                      : AppColors.primaryEmerald,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 7.5,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: Text(
-                  isLocked
-                      ? (lockedLabel.isNotEmpty ? lockedLabel : 'بُک شدہ')
-                      : 'منتخب کریں',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
         ],
       ),
     );
@@ -3693,6 +4315,7 @@ class PlansScheduleSectionUi extends StatelessWidget {
   final List<DataMap> rawPlans;
   final List<DataMap> filteredPlans;
   final int calculatedMinAdv;
+  final int totalBaseValue;
   final bool isStockLocked;
   final String lockButtonLabel;
   final ValueChanged<DataMap> onPlanSelected;
@@ -3703,6 +4326,7 @@ class PlansScheduleSectionUi extends StatelessWidget {
     required this.rawPlans,
     required this.filteredPlans,
     required this.calculatedMinAdv,
+    this.totalBaseValue = 0,
     required this.isStockLocked,
     required this.lockButtonLabel,
     required this.onPlanSelected,
@@ -3739,6 +4363,7 @@ class PlansScheduleSectionUi extends StatelessWidget {
             plan: plan,
             isLocked: isStockLocked,
             lockedLabel: lockButtonLabel,
+            totalBaseValue: totalBaseValue,
             onOrderTap: () => onPlanSelected(plan),
           ),
         ),
@@ -4827,13 +5452,13 @@ import '../../../core/security/device_license_service.dart';
 import '../../../core/time/time_status_service.dart';
 import '../components/direct_cash_sale_card_ui.dart';
 class DirectCashSaleService {
-  static Future<bool> executeCashSale({
+  static Future<DataMap?> executeCashSale({
     required List<({CashSaleLineItem line, int finalUnitPrice})> pricedLines,
     required int totalCashPrice,
     required String customerName,
     required String customerPhone,
   }) async {
-    if (pricedLines.isEmpty) return false;
+    if (pricedLines.isEmpty) return null;
     try {
       final stockBox = HiveBoxManager.getBox(BoxNames.stockBox);
       final now = TimeStatusService.nowUtcIso();
@@ -4887,7 +5512,7 @@ class DirectCashSaleService {
               : '${line.itemName} (@ Rs.$unitCash)');
         }
       }
-      if (soldIds.isEmpty) return false;
+      if (soldIds.isEmpty) return null;
       final int qty = soldIds.length;
       final String combinedName =
           itemSummaries.isNotEmpty ? itemSummaries.join(' + ') : 'نقد آئٹم';
@@ -4928,9 +5553,9 @@ class DirectCashSaleService {
         boxName: BoxNames.shopOrdersBox,
         entries: {cashLogId: cashAuditRecord},
       );
-      return true;
+      return cashAuditRecord;
     } catch (_) {
-      return false;
+      return null;
     }
   }
 }
@@ -5623,6 +6248,7 @@ class StockLiveStatusService {
 </file>
 
 <file path="../nayab_shop_pos/lib/features/device_plan_detail/device_plan_detail_controller.dart">
+import 'components/cash_sale_receipt_modal_ui.dart';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import 'components/direct_cash_sale_card_ui.dart';
@@ -5722,10 +6348,12 @@ class DevicePlanDetailController extends ChangeNotifier {
   }) async {
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final ok = await DirectCashSaleService.executeCashSale(
+    final receipt = await DirectCashSaleService.executeCashSale(
         pricedLines: pricedLines, totalCashPrice: totalCashPrice,
         customerName: customerName, customerPhone: customerPhone);
-    if (!context.mounted || !ok) return;
+    if (!context.mounted || receipt == null) return;
+    await CashSaleReceiptModalUi.show(context, receipt: receipt);
+    if (!context.mounted) return;
     nav.pop();
     messenger.showSnackBar(SnackBar(
       content: Text('✅ $totalQty پیس کی نقد فروخت مکمل ہو گئی اور ایڈمن کو اطلاع بھیج دی گئی!',
@@ -5934,6 +6562,7 @@ class _DevicePlanDetailPageState extends State<DevicePlanDetailPage> {
                           rawPlans: rawPlans,
                           filteredPlans: plans,
                           calculatedMinAdv: minAdv,
+                          totalBaseValue: st.totalBaseValue,
                           isStockLocked: st.isStockLocked,
                           lockButtonLabel: st.lockButtonLabel,
                           onPlanSelected: (p) => _controller.openOrderReceiptPage(
@@ -6205,9 +6834,142 @@ class BankChequeInputBoxUi extends StatelessWidget {
 }
 </file>
 
+<file path="../nayab_shop_pos/lib/features/order_receipt/components/collapsible_step_card_ui.dart">
+import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
+class CollapsibleStepCardUi extends StatelessWidget {
+  final int stepNumber;
+  final String title;
+  final String statusBadge;
+  final bool isCompleted;
+  final bool isMandatory;
+  final bool isExpanded;
+  final Color? customBorderColor;
+  final Color? customBgColor;
+  final VoidCallback onToggle;
+  final Widget child;
+  const CollapsibleStepCardUi({
+    super.key,
+    required this.stepNumber,
+    required this.title,
+    required this.statusBadge,
+    required this.isCompleted,
+    this.isMandatory = true,
+    required this.isExpanded,
+    this.customBorderColor,
+    this.customBgColor,
+    required this.onToggle,
+    required this.child,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final Color accent = customBorderColor ??
+        (isCompleted
+            ? AppColors.successGreen
+            : (isMandatory ? AppColors.primaryEmerald : AppColors.textMuted));
+    final Color bg = customBgColor ??
+        (isCompleted
+            ? AppColors.warmTintEmerald.withValues(alpha: 0.55)
+            : AppColors.cardSurface);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isExpanded ? accent : accent.withValues(alpha: 0.55),
+          width: isExpanded ? 1.6 : 1.1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(11),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isCompleted ? AppColors.successGreen : accent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: isCompleted
+                        ? const Icon(Icons.check_rounded,
+                            size: 16, color: Colors.white)
+                        : Text(
+                            '$stepNumber',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: isCompleted
+                          ? AppColors.successGreen
+                          : accent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      statusBadge,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900,
+                        color: isCompleted ? Colors.white : accent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: accent,
+                    size: 22,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (isExpanded) ...[
+            const Divider(height: 1, color: AppColors.borderLight),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: child,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+</file>
+
 <file path="../nayab_shop_pos/lib/features/order_receipt/components/customer_quick_info_box_ui.dart">
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/cnic_capture_and_autofill_card_ui.dart';
 import '../../../core/widgets/selfie_capture_card_ui.dart';
 class CustomerQuickInfoBoxUi extends StatelessWidget {
   final TextEditingController customerNameCtrl;
@@ -6218,6 +6980,10 @@ class CustomerQuickInfoBoxUi extends StatelessWidget {
   final TextEditingController customerAddressCtrl;
   final String? customerPhotoPath;
   final ValueChanged<String?> onPhotoChanged;
+  final String? customerCnicFrontPath;
+  final String? customerCnicBackPath;
+  final ValueChanged<String?>? onCnicFrontChanged;
+  final ValueChanged<String?>? onCnicBackChanged;
   final bool showValidationErrors;
   const CustomerQuickInfoBoxUi({
     super.key,
@@ -6229,6 +6995,10 @@ class CustomerQuickInfoBoxUi extends StatelessWidget {
     required this.customerAddressCtrl,
     this.customerPhotoPath,
     required this.onPhotoChanged,
+    this.customerCnicFrontPath,
+    this.customerCnicBackPath,
+    this.onCnicFrontChanged,
+    this.onCnicBackChanged,
     this.showValidationErrors = false,
   });
   Widget _field({
@@ -6296,6 +7066,18 @@ class CustomerQuickInfoBoxUi extends StatelessWidget {
             placeholderLabel: 'پاسپورٹ فوٹو',
             photoPath: customerPhotoPath,
             onPhotoChanged: onPhotoChanged,
+          ),
+          const SizedBox(height: 8),
+          CnicCaptureAndAutofillCardUi(
+            partyTitle: 'خریدار کا',
+            frontPath: customerCnicFrontPath,
+            backPath: customerCnicBackPath,
+            onFrontChanged: onCnicFrontChanged ?? (_) {},
+            onBackChanged: onCnicBackChanged ?? (_) {},
+            nameCtrl: customerNameCtrl,
+            fatherNameCtrl: customerFatherNameCtrl,
+            cnicCtrl: customerCnicCtrl,
+            addressCtrl: customerAddressCtrl,
           ),
           const SizedBox(height: 9),
           _field(
@@ -6390,6 +7172,7 @@ class GracePeriodNoteUi extends StatelessWidget {
 <file path="../nayab_shop_pos/lib/features/order_receipt/components/guarantor_info_card_ui.dart">
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/cnic_capture_and_autofill_card_ui.dart';
 import '../../../core/widgets/selfie_capture_card_ui.dart';
 class GuarantorInfoCardUi extends StatefulWidget {
   final TextEditingController guarantorNameCtrl;
@@ -6401,6 +7184,10 @@ class GuarantorInfoCardUi extends StatefulWidget {
   final TextEditingController guarantorRelationCtrl;
   final String? guarantorPhotoPath;
   final ValueChanged<String?> onPhotoChanged;
+  final String? guarantorCnicFrontPath;
+  final String? guarantorCnicBackPath;
+  final ValueChanged<String?>? onCnicFrontChanged;
+  final ValueChanged<String?>? onCnicBackChanged;
   final bool isMandatory;
   final bool requiresGuarantorMdmLock;
   final int mdmLockFee;
@@ -6416,6 +7203,10 @@ class GuarantorInfoCardUi extends StatefulWidget {
     required this.guarantorRelationCtrl,
     this.guarantorPhotoPath,
     required this.onPhotoChanged,
+    this.guarantorCnicFrontPath,
+    this.guarantorCnicBackPath,
+    this.onCnicFrontChanged,
+    this.onCnicBackChanged,
     required this.isMandatory,
     required this.requiresGuarantorMdmLock,
     required this.mdmLockFee,
@@ -6556,6 +7347,19 @@ class _GuarantorInfoCardUiState extends State<GuarantorInfoCardUi> {
               accentColor: AppColors.infoIndigoText,
               tintColor: AppColors.infoIndigoBg,
               placeholderIcon: Icons.shield_outlined,
+            ),
+            const SizedBox(height: 8),
+            CnicCaptureAndAutofillCardUi(
+              partyTitle: 'ضامن کا',
+              frontPath: widget.guarantorCnicFrontPath,
+              backPath: widget.guarantorCnicBackPath,
+              onFrontChanged: widget.onCnicFrontChanged ?? (_) {},
+              onBackChanged: widget.onCnicBackChanged ?? (_) {},
+              nameCtrl: widget.guarantorNameCtrl,
+              fatherNameCtrl: widget.guarantorFatherNameCtrl,
+              cnicCtrl: widget.guarantorCnicCtrl,
+              addressCtrl: widget.guarantorAddressCtrl,
+              accentColor: AppColors.infoIndigoText,
             ),
             const SizedBox(height: 9),
             _field(
@@ -7723,43 +8527,115 @@ class OrderReceiptStorageHandlerService {
     }
     return null;
   }
+  static int _getMaxStockNumber() {
+    final stockBox = HiveBoxManager.getBox(BoxNames.stockBox);
+    final cfgBox = HiveBoxManager.getBox(BoxNames.appConfigBox);
+    final rawCfg = cfgBox.get('calculator_config');
+    int maxNum = (rawCfg is Map && rawCfg['lastStockNumber'] is num)
+        ? (rawCfg['lastStockNumber'] as num).toInt()
+        : 0;
+    for (final key in stockBox.keys) {
+      final match = RegExp(r'STK_(\d+)').firstMatch(key.toString());
+      if (match != null) {
+        final val = int.tryParse(match.group(1) ?? '0') ?? 0;
+        if (val > maxNum) maxNum = val;
+      }
+    }
+    return maxNum;
+  }
   static Future<bool> saveOrderRecord({
     required String tokenNo,
     required Map<String, dynamic> payload,
   }) async {
     try {
-      await HiveBoxManager.putBatch(
-        boxName: BoxNames.shopOrdersBox,
-        entries: {tokenNo: payload},
-      );
-      final List<String> targetStockIds = [];
-      if (payload['stockIds'] is List) {
-        for (final id in (payload['stockIds'] as List)) {
-          final clean = id.toString().trim();
-          if (clean.isNotEmpty && clean != 'null') targetStockIds.add(clean);
-        }
-      }
+      final now = TimeStatusService.nowUtcIso();
+      final stockBox = HiveBoxManager.getBox(BoxNames.stockBox);
+      final cName = payload['customerName']?.toString().trim() ?? '';
+      final cCnic = payload['customerCnic']?.toString().trim() ?? '';
+      final customerSummary = cCnic.isNotEmpty ? '$cName ($cCnic)' : cName;
+      final int months = (payload['totalMonths'] as num?)?.toInt() ?? 0;
+      final int adv = (payload['advance'] as num?)?.toInt() ?? 0;
+      final int monthly = (payload['monthlyAmount'] as num?)?.toInt() ?? 0;
+      final String gType =
+          (payload['guaranteeType']?.toString() ?? '') == 'BANK_CHEQUE'
+              ? 'بینک چیک'
+              : 'اسٹام پرنوٹ';
+      final String advText =
+          adv > 0 ? 'ایڈوانس: Rs. $adv' : '⭐ بغیر ایڈوانس';
+      final String planSummary =
+          '$months ماہ • $advText • قسط: Rs. $monthly/ماہ ($gType)';
       final primaryId = payload['stockId']?.toString().trim() ?? '';
-      if (primaryId.isNotEmpty &&
-          primaryId != 'null' &&
-          !targetStockIds.contains(primaryId)) {
-        targetStockIds.add(primaryId);
-      }
-      if (targetStockIds.isNotEmpty) {
-        final cName = payload['customerName']?.toString().trim() ?? '';
-        final cCnic = payload['customerCnic']?.toString().trim() ?? '';
-        final customerSummary = cCnic.isNotEmpty ? '$cName ($cCnic)' : cName;
-        final int months = (payload['totalMonths'] as num?)?.toInt() ?? 0;
-        final int adv = (payload['advance'] as num?)?.toInt() ?? 0;
-        final int monthly = (payload['monthlyAmount'] as num?)?.toInt() ?? 0;
-        final String gType =
-            (payload['guaranteeType']?.toString() ?? '') == 'BANK_CHEQUE'
-                ? 'بینک چیک'
-                : 'اسٹام پرنوٹ';
-        final String advText =
-            adv > 0 ? 'ایڈوانس: Rs. $adv' : '⭐ بغیر ایڈوانس';
-        final String planSummary =
-            '$months ماہ • $advText • قسط: Rs. $monthly/ماہ ($gType)';
+      final rawPrimaryStock =
+          (primaryId.isNotEmpty && primaryId != 'null' && primaryId != 'MULTI_CART')
+              ? stockBox.get(primaryId)
+              : null;
+      final bool isShowcaseOnOrder = rawPrimaryStock is Map &&
+          ((rawPrimaryStock['status']?.toString() ?? '').toUpperCase() == 'ON_ORDER' ||
+              rawPrimaryStock['isOnOrder'] == true);
+      final bool isCustomDemand =
+          payload['isCustomEstimate'] == true || primaryId.isEmpty || primaryId == 'null';
+      if (isShowcaseOnOrder || isCustomDemand) {
+        final int nextNum = _getMaxStockNumber() + 1;
+        final String clonedStockId =
+            'STK_${nextNum.toString().padLeft(3, '0')}';
+        final Map<String, dynamic> clonedStock = isShowcaseOnOrder
+            ? Map<String, dynamic>.from(rawPrimaryStock)
+            : <String, dynamic>{
+                'productCategory': payload['productCategory'] ?? 'MOBILE',
+                'itemName': payload['itemName']?.toString() ?? 'کسٹم آئٹم',
+                'purchasePrice': 0,
+                'salePrice': (payload['baseValue'] as num?)?.toInt() ?? 0,
+                'conditionType': 'NEW',
+                'conditionRating': '10/10',
+                'warranty': 12,
+                'images': <String>[],
+              };
+        clonedStock['id'] = clonedStockId;
+        clonedStock['itemId'] = clonedStockId;
+        clonedStock['stockId'] = clonedStockId;
+        clonedStock['imeiNo'] = '';
+        clonedStock['serialNo'] = '';
+        clonedStock['isOnOrder'] = false;
+        clonedStock['needsPurchaseVerification'] = true;
+        clonedStock['status'] = 'RESERVED';
+        clonedStock['reservedOrderId'] = tokenNo;
+        clonedStock['reservedCustomerInfo'] = customerSummary;
+        clonedStock['reservedPlanSummary'] = planSummary;
+        clonedStock['isDeleted'] = false;
+        clonedStock['updatedAt'] = now;
+        clonedStock['isSynced'] = false;
+        await HiveBoxManager.putBatch(
+          boxName: BoxNames.stockBox,
+          entries: {clonedStockId: clonedStock},
+        );
+        final int unitPurch = (clonedStock['purchasePrice'] as num?)?.toInt() ?? 0;
+        payload['stockId'] = clonedStockId;
+        payload['stockIds'] = [clonedStockId];
+        payload['sourceMode'] = 'ON_ORDER';
+        payload['isCustomEstimate'] = false;
+        if (payload['itemsBreakdown'] is List &&
+            (payload['itemsBreakdown'] as List).isNotEmpty) {
+          final firstLine = payload['itemsBreakdown'][0];
+          if (firstLine is Map) {
+            final updatedLine = Map<String, dynamic>.from(firstLine);
+            updatedLine['stockIds'] = [clonedStockId];
+            if (unitPurch > 0) updatedLine['unitPurchasePrice'] = unitPurch;
+            payload['itemsBreakdown'] = [updatedLine];
+          }
+        }
+      } else {
+        final List<String> targetStockIds = [];
+        if (payload['stockIds'] is List) {
+          for (final id in (payload['stockIds'] as List)) {
+            final clean = id.toString().trim();
+            if (clean.isNotEmpty && clean != 'null') targetStockIds.add(clean);
+          }
+        }
+        if (primaryId.isNotEmpty &&
+            primaryId != 'null' &&
+            !targetStockIds.contains(primaryId)) {
+          targetStockIds.add(primaryId);
+        }
         for (final sid in targetStockIds) {
           await _markStockReservedIfInStock(
             stockId: sid,
@@ -7769,6 +8645,10 @@ class OrderReceiptStorageHandlerService {
           );
         }
       }
+      await HiveBoxManager.putBatch(
+        boxName: BoxNames.shopOrdersBox,
+        entries: {tokenNo: payload},
+      );
       return true;
     } catch (_) {
       return false;
@@ -7849,6 +8729,10 @@ class OrderSubmissionService {
     required String guarantorAddress,
     required String guarantorRelation,
     required String? guarantorPhotoPath,
+    String? customerCnicFrontPath,
+    String? customerCnicBackPath,
+    String? guarantorCnicFrontPath,
+    String? guarantorCnicBackPath,
     required String guardianPhone,
     required String bankName,
     required String chequeNo,
@@ -7891,6 +8775,20 @@ class OrderSubmissionService {
         );
         if (upG != null) finalGuarPhoto = upG;
       }
+      Future<String?> uploadCnicSide(String? path, String cnic, String prefix) async {
+        if (path == null || path.isEmpty || path.startsWith('http') || !isOnline) return path;
+        return await PosCloudinaryService.uploadCustomerSelfie(
+              customerCnic: cnic,
+              pathOrDataUrl: path,
+              subFolder: 'cnic',
+              filePrefix: prefix,
+            ) ??
+            path;
+      }
+      final finalCustFront = await uploadCnicSide(customerCnicFrontPath, customerCnic, 'cnic_front');
+      final finalCustBack = await uploadCnicSide(customerCnicBackPath, customerCnic, 'cnic_back');
+      final finalGuarFront = await uploadCnicSide(guarantorCnicFrontPath, guarantorCnic, 'cnic_front');
+      final finalGuarBack = await uploadCnicSide(guarantorCnicBackPath, guarantorCnic, 'cnic_back');
       final payload = OrderReceiptStorageHandlerService.buildOrderPayload(
         docId: tokenNo,
         customerName: customerName,
@@ -7940,6 +8838,10 @@ class OrderSubmissionService {
       payload['isRiskOverLimit'] = isRiskOverLimit;
       payload['netRiskAmount'] = netRiskAmount;
       payload['maxRiskLimit'] = maxRiskLimit;
+      if (finalCustFront != null && finalCustFront.isNotEmpty) payload['customerCnicFrontUrl'] = finalCustFront;
+      if (finalCustBack != null && finalCustBack.isNotEmpty) payload['customerCnicBackUrl'] = finalCustBack;
+      if (finalGuarFront != null && finalGuarFront.isNotEmpty) payload['guarantorCnicFrontUrl'] = finalGuarFront;
+      if (finalGuarBack != null && finalGuarBack.isNotEmpty) payload['guarantorCnicBackUrl'] = finalGuarBack;
       final saved = await OrderReceiptStorageHandlerService.saveOrderRecord(
         tokenNo: tokenNo,
         payload: payload,
@@ -8034,6 +8936,29 @@ class OrderValidationService {
 import '../../device_plan_detail/models/calculator_config_model.dart';
 import '../components/security_barrier_checklist_card_ui.dart';
 class SecurityBarrierService {
+  static String buildOneLineConditionSummary({
+    required CalculatorConfigModel config,
+    required String zoneType,
+    required bool isChequePlan,
+    required bool isZeroAdvance,
+  }) {
+    final int mdmFee = config.mdmFeeForZone(zoneType);
+    final int procFee = config.processingFeeForZone(zoneType);
+    final String procSuffix = procFee > 0 ? ' • فائل فیس: Rs. $procFee' : '';
+    final String mdmSubject = zoneType == 'ELECTRONICS'
+        ? 'گاہک کے ذاتی موبائل پر MDM لاک (فیس Rs. $mdmFee)'
+        : 'موبائل پر MDM لاک (فیس Rs. $mdmFee)';
+    if (isChequePlan && isZeroAdvance) {
+      return 'لازمی شرط: ذاتی بینک چیک + تازہ سیلری سلپ + $mdmSubject$procSuffix';
+    }
+    if (isChequePlan && !isZeroAdvance) {
+      return 'لازمی شرط: ذاتی بینک چیک + قانونی اسٹام + $mdmSubject$procSuffix';
+    }
+    if (!isChequePlan && isZeroAdvance) {
+      return 'لازمی شرط: مستند شخصی ضامن + خریدار و ضامن دونوں کے موبائل پر MDM لاک (الگ فیس Rs. $mdmFee)$procSuffix';
+    }
+    return 'لازمی شرط: مستند شخصی ضامن + قانونی ای-اسٹام پرنوٹ + $mdmSubject$procSuffix';
+  }
   static List<SecurityBarrierItem> buildChecklist({
     required CalculatorConfigModel config,
     required String zoneType,
@@ -8160,7 +9085,7 @@ class OrderReceiptController extends ChangeNotifier {
   final bool isBoxPackNew;
   final String? stockId, imeiNo, serialNo;
   final OrderReceiptFormControllers forms = OrderReceiptFormControllers();
-  String? customerPhotoPath, guarantorPhotoPath, localError;
+  String? customerPhotoPath, guarantorPhotoPath, customerCnicFrontPath, customerCnicBackPath, guarantorCnicFrontPath, guarantorCnicBackPath, localError;
   late final int initialAdvance, initialMonthly, months, initialTotalSum;
   late final bool isChequePlan, isZeroAdvance, isGeneral, isCustomEstimate;
   late final String zoneType, productCategory, tokenNo;
@@ -8208,6 +9133,10 @@ class OrderReceiptController extends ChangeNotifier {
   void _safeNotify() { if (!_isDisposed) notifyListeners(); }
   void setCustomerPhoto(String? p) { customerPhotoPath = p; _safeNotify(); }
   void setGuarantorPhoto(String? p) { guarantorPhotoPath = p; _safeNotify(); }
+  void setCustomerCnicFront(String? p) { customerCnicFrontPath = p; _safeNotify(); }
+  void setCustomerCnicBack(String? p) { customerCnicBackPath = p; _safeNotify(); }
+  void setGuarantorCnicFront(String? p) { guarantorCnicFrontPath = p; _safeNotify(); }
+  void setGuarantorCnicBack(String? p) { guarantorCnicBackPath = p; _safeNotify(); }
   void approveAdminOverride() { isAdminOverrideApproved = true; _safeNotify(); }
   CalculatorConfigModel get config => CalculatorConfigService().getConfig();
   int get advance => initialAdvance;
@@ -8318,7 +9247,7 @@ class OrderReceiptController extends ChangeNotifier {
       customerAddress: forms.customerAddressCtrl.text, customerPhotoPath: customerPhotoPath, guarantorName: forms.guarantorNameCtrl.text,
       guarantorFatherName: forms.guarantorFatherNameCtrl.text, guarantorCaste: forms.guarantorCasteCtrl.text,
       guarantorPhone: forms.guarantorPhoneCtrl.text, guarantorCnic: forms.guarantorCnicCtrl.text, guarantorAddress: forms.guarantorAddressCtrl.text,
-      guarantorRelation: forms.guarantorRelationCtrl.text, guarantorPhotoPath: guarantorPhotoPath,
+      guarantorRelation: forms.guarantorRelationCtrl.text, guarantorPhotoPath: guarantorPhotoPath, customerCnicFrontPath: customerCnicFrontPath, customerCnicBackPath: customerCnicBackPath, guarantorCnicFrontPath: guarantorCnicFrontPath, guarantorCnicBackPath: guarantorCnicBackPath,
       guardianPhone: forms.guardianPhoneCtrl.text, bankName: forms.bankNameCtrl.text, chequeNo: forms.chequeNoCtrl.text,
     );
     if (res.success) {
@@ -8349,8 +9278,11 @@ import '../../core/widgets/shop_branded_app_bar_ui.dart';
 import '../device_plan_detail/services/calculator_config_service.dart';
 import 'args/order_receipt_args.dart';
 import 'components/admin_override_pin_dialog_ui.dart';
+import 'components/bank_cheque_input_box_ui.dart';
+import 'components/collapsible_step_card_ui.dart';
+import 'components/customer_quick_info_box_ui.dart';
 import 'components/grace_period_note_ui.dart';
-import 'components/order_parties_form_section_ui.dart';
+import 'components/guarantor_info_card_ui.dart';
 import 'components/receipt_schedule_table_ui.dart';
 import 'components/receipt_summary_rows_ui.dart';
 import 'components/receipt_token_header_ui.dart';
@@ -8366,6 +9298,7 @@ class OrderReceiptPage extends StatefulWidget {
 class _OrderReceiptPageState extends State<OrderReceiptPage> {
   OrderReceiptController? _controller;
   OrderReceiptArgs? _effectiveArgs;
+  int _expandedStep = 2;
   @override
   void initState() {
     super.initState();
@@ -8387,6 +9320,29 @@ class _OrderReceiptPageState extends State<OrderReceiptPage> {
     _controller?.dispose();
     super.dispose();
   }
+  bool _isCustomerComplete(OrderReceiptController c) {
+    final f = c.forms;
+    return f.customerNameCtrl.text.trim().isNotEmpty &&
+        f.customerFatherNameCtrl.text.trim().isNotEmpty &&
+        f.customerCasteCtrl.text.trim().isNotEmpty &&
+        f.customerPhoneCtrl.text.trim().isNotEmpty &&
+        f.customerCnicCtrl.text.trim().isNotEmpty &&
+        f.customerAddressCtrl.text.trim().isNotEmpty;
+  }
+  bool _isStep4Complete(OrderReceiptController c) {
+    final f = c.forms;
+    if (c.isChequePlan) {
+      return f.bankNameCtrl.text.trim().isNotEmpty &&
+          f.chequeNoCtrl.text.trim().isNotEmpty;
+    }
+    return f.guarantorNameCtrl.text.trim().isNotEmpty &&
+        f.guarantorFatherNameCtrl.text.trim().isNotEmpty &&
+        f.guarantorCasteCtrl.text.trim().isNotEmpty &&
+        f.guarantorPhoneCtrl.text.trim().isNotEmpty &&
+        f.guarantorCnicCtrl.text.trim().isNotEmpty &&
+        f.guarantorRelationCtrl.text.trim().isNotEmpty &&
+        f.guarantorAddressCtrl.text.trim().isNotEmpty;
+  }
   @override
   Widget build(BuildContext context) {
     if (_controller == null || _effectiveArgs == null) {
@@ -8405,105 +9361,289 @@ class _OrderReceiptPageState extends State<OrderReceiptPage> {
             appBar: const ShopBrandedAppBarUi(title: 'آرڈر رسید، شیڈول و تصدیق'),
             body: ListenableBuilder(
               listenable: c,
-              builder: (context, _) => SingleChildScrollView(
-                controller: c.forms.scrollController,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-                  decoration: AppColors.primaryCardDecoration(radius: 14, borderWidth: 1.1),
+              builder: (context, _) {
+                final bool step2Done = c.isBarrierSatisfied;
+                final bool step3Done = _isCustomerComplete(c);
+                final bool step4Done = _isStep4Complete(c);
+                return SingleChildScrollView(
+                  controller: c.forms.scrollController,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 10),
+                        margin: const EdgeInsets.only(bottom: 9),
+                        decoration: AppColors.primaryCardDecoration(
+                            radius: 12, borderWidth: 1.1),
                         child: ReceiptTokenHeaderUi(
-                            tokenNo: c.tokenNo,
-                            shopName: CalculatorConfigService().getConfig().shopName),
+                          tokenNo: c.tokenNo,
+                          shopName:
+                              CalculatorConfigService().getConfig().shopName,
+                        ),
                       ),
-                      const Divider(height: 18, color: AppColors.borderLight),
                       if (c.hasLiveRateChanged)
                         Container(
                           width: double.infinity,
-                          margin: const EdgeInsets.only(bottom: 10),
+                          margin: const EdgeInsets.only(bottom: 9),
                           padding: const EdgeInsets.all(9),
                           decoration: BoxDecoration(
-                              color: Colors.amber.shade100,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.amber.shade700)),
+                            color: Colors.amber.shade100,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.amber.shade700),
+                          ),
                           child: const Text(
-                            '🔄 انتظامیہ کی جانب سے تازہ قیمت / ریٹس اپڈیٹ کیے گئے ہیں؛ ذیل میں نئی اقساط اور رسک حد خودکار لاگو کر دی گئی ہیں۔',
-                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Color(0xFF78350F)),
+                            '🔄 انتظامیہ کی جانب سے تازہ قیمت / ریٹس اپڈیٹ کیے گئے ہیں؛ نئی اقساط لاگو کر دی گئی ہیں۔',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF78350F),
+                            ),
                           ),
                         ),
-                      ReceiptSummaryRowsUi(
-                        deviceName: args.deviceName,
-                        guaranteeTitle: c.isChequePlan ? 'بینک چیک گارنٹی' : 'اسٹام پرنوٹ ضمانت',
-                        months: c.months,
-                        advance: c.advance,
-                        monthly: c.monthly,
-                        totalInstallmentSum: c.totalInstallmentSum,
-                        processingFee: c.config.processingFeeForZone(c.zoneType),
-                      ),
-                      const SizedBox(height: 12),
-                      OrderPartiesFormSectionUi(controller: c),
-                      const SizedBox(height: 12),
-                      SecurityBarrierChecklistCardUi(
-                        items: c.barrierItems,
-                        onToggleItem: c.toggleBarrierItem,
-                        isRiskOverLimit: c.isRiskOverLimit,
-                        isAdminOverrideApproved: c.isAdminOverrideApproved,
-                        maxRiskLimit: c.activeMaxRiskLimit,
-                        netRiskAmount: c.netRiskAmount,
-                        extraAdvanceNeeded: c.extraAdvanceNeededForRisk,
-                        guardianPhoneCtrl: c.forms.guardianPhoneCtrl,
-                        isGuardianNoticeSent: c.isGuardianNoticeSent,
-                        onGuardianNoticeTriggered: c.markGuardianNoticeSent,
-                        customerName: c.forms.customerNameCtrl.text,
-                        deviceName: args.deviceName,
-                        onOpenAdminOverrideDialog: () => AdminOverridePinDialogUi.show(
-                          context,
-                          netRiskAmount: c.netRiskAmount,
-                          maxRiskLimit: c.activeMaxRiskLimit,
-                          extraAdvanceNeeded: c.extraAdvanceNeededForRisk,
-                          expectedPin: c.config.adminPinForZone(c.zoneType),
-                          onApproved: c.approveAdminOverride,
+                      CollapsibleStepCardUi(
+                        stepNumber: 1,
+                        title: 'آرڈر خلاصہ و ماہانہ اقساط شیڈول',
+                        statusBadge: '✓ منتخب شدہ',
+                        isCompleted: true,
+                        isExpanded: _expandedStep == 1,
+                        onToggle: () => setState(() =>
+                            _expandedStep = (_expandedStep == 1) ? 0 : 1),
+                        child: Column(
+                          children: [
+                            ReceiptSummaryRowsUi(
+                              deviceName: args.deviceName,
+                              guaranteeTitle: c.isChequePlan
+                                  ? 'بینک چیک گارنٹی'
+                                  : 'اسٹام پرنوٹ ضمانت',
+                              months: c.months,
+                              advance: c.advance,
+                              monthly: c.monthly,
+                              totalInstallmentSum: c.totalInstallmentSum,
+                              processingFee:
+                                  c.config.processingFeeForZone(c.zoneType),
+                            ),
+                            const SizedBox(height: 10),
+                            ReceiptScheduleTableUi(
+                              installmentSchedule: c.liveInstallmentSchedule,
+                              dueDay: c.config.dueDayForZone(c.zoneType),
+                            ),
+                            const SizedBox(height: 8),
+                            const GracePeriodNoteUi(),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      ReceiptScheduleTableUi(
-                          installmentSchedule: c.liveInstallmentSchedule,
-                          dueDay: c.config.dueDayForZone(c.zoneType)),
+                      CollapsibleStepCardUi(
+                        stepNumber: 2,
+                        title: 'سیکیورٹی شرائط، رسک حد و سرپرست اطلاع',
+                        statusBadge: step2Done
+                            ? '✓ مکمل'
+                            : (c.isRiskOverLimit && !c.isAdminOverrideApproved
+                                ? '⚠️ رسک حد'
+                                : 'لازمی'),
+                        isCompleted: step2Done,
+                        customBorderColor:
+                            (c.isRiskOverLimit && !c.isAdminOverrideApproved)
+                                ? AppColors.errorRed
+                                : null,
+                        isExpanded: _expandedStep == 2,
+                        onToggle: () => setState(() =>
+                            _expandedStep = (_expandedStep == 2) ? 0 : 2),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SecurityBarrierChecklistCardUi(
+                              items: c.barrierItems,
+                              onToggleItem: c.toggleBarrierItem,
+                              isRiskOverLimit: c.isRiskOverLimit,
+                              isAdminOverrideApproved:
+                                  c.isAdminOverrideApproved,
+                              maxRiskLimit: c.activeMaxRiskLimit,
+                              netRiskAmount: c.netRiskAmount,
+                              extraAdvanceNeeded: c.extraAdvanceNeededForRisk,
+                              guardianPhoneCtrl: c.forms.guardianPhoneCtrl,
+                              isGuardianNoticeSent: c.isGuardianNoticeSent,
+                              onGuardianNoticeTriggered:
+                                  c.markGuardianNoticeSent,
+                              customerName: c.forms.customerNameCtrl.text,
+                              deviceName: args.deviceName,
+                              onOpenAdminOverrideDialog: () =>
+                                  AdminOverridePinDialogUi.show(
+                                context,
+                                netRiskAmount: c.netRiskAmount,
+                                maxRiskLimit: c.activeMaxRiskLimit,
+                                extraAdvanceNeeded: c.extraAdvanceNeededForRisk,
+                                expectedPin:
+                                    c.config.adminPinForZone(c.zoneType),
+                                onApproved: c.approveAdminOverride,
+                              ),
+                            ),
+                            if (step2Done) ...[
+                              const SizedBox(height: 8),
+                              ElevatedButton.icon(
+                                onPressed: () =>
+                                    setState(() => _expandedStep = 3),
+                                icon: const Icon(Icons.arrow_downward_rounded,
+                                    size: 18),
+                                label: const Text(
+                                  'اگلا مرحلہ: خریدار کے کوائف درج کریں',
+                                  style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w900),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primaryEmerald,
+                                  foregroundColor: Colors.white,
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 10),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(9)),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      CollapsibleStepCardUi(
+                        stepNumber: 3,
+                        title: 'خریدار (کسٹمر) کے کوائف و سیلفی',
+                        statusBadge: step3Done ? '✓ مکمل' : 'لازمی',
+                        isCompleted: step3Done,
+                        isExpanded: _expandedStep == 3,
+                        onToggle: () => setState(() =>
+                            _expandedStep = (_expandedStep == 3) ? 0 : 3),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            CustomerQuickInfoBoxUi(
+                              customerNameCtrl: c.forms.customerNameCtrl,
+                              customerFatherNameCtrl:
+                                  c.forms.customerFatherNameCtrl,
+                              customerCasteCtrl: c.forms.customerCasteCtrl,
+                              customerPhoneCtrl: c.forms.customerPhoneCtrl,
+                              customerCnicCtrl: c.forms.customerCnicCtrl,
+                              customerAddressCtrl: c.forms.customerAddressCtrl,
+                              customerPhotoPath: c.customerPhotoPath,
+                              onPhotoChanged: c.setCustomerPhoto,
+                              customerCnicFrontPath: c.customerCnicFrontPath,
+                              customerCnicBackPath: c.customerCnicBackPath,
+                              onCnicFrontChanged: c.setCustomerCnicFront,
+                              onCnicBackChanged: c.setCustomerCnicBack,
+                              showValidationErrors: c.showValidationErrors,
+                            ),
+                            const SizedBox(height: 8),
+                            ElevatedButton.icon(
+                              onPressed: () =>
+                                  setState(() => _expandedStep = 4),
+                              icon: const Icon(Icons.arrow_downward_rounded,
+                                  size: 18),
+                              label: Text(
+                                c.isChequePlan
+                                    ? 'اگلا مرحلہ: بینک چیک تفصیلات'
+                                    : 'اگلا مرحلہ: ضامن کے کوائف',
+                                style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w900),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primaryEmerald,
+                                foregroundColor: Colors.white,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(9)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      CollapsibleStepCardUi(
+                        stepNumber: 4,
+                        title: c.isChequePlan
+                            ? 'بینک چیک (لازمی) و ضامن (اختیاری)'
+                            : 'ضامن کے مکمل کوائف و سیلفی',
+                        statusBadge: step4Done ? '✓ مکمل' : 'لازمی',
+                        isCompleted: step4Done,
+                        isExpanded: _expandedStep == 4,
+                        onToggle: () => setState(() =>
+                            _expandedStep = (_expandedStep == 4) ? 0 : 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (c.isChequePlan) ...[
+                              BankChequeInputBoxUi(
+                                bankNameCtrl: c.forms.bankNameCtrl,
+                                chequeNoCtrl: c.forms.chequeNoCtrl,
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                            GuarantorInfoCardUi(
+                              guarantorNameCtrl: c.forms.guarantorNameCtrl,
+                              guarantorFatherNameCtrl:
+                                  c.forms.guarantorFatherNameCtrl,
+                              guarantorCasteCtrl: c.forms.guarantorCasteCtrl,
+                              guarantorPhoneCtrl: c.forms.guarantorPhoneCtrl,
+                              guarantorCnicCtrl: c.forms.guarantorCnicCtrl,
+                              guarantorAddressCtrl:
+                                  c.forms.guarantorAddressCtrl,
+                              guarantorRelationCtrl:
+                                  c.forms.guarantorRelationCtrl,
+                              guarantorPhotoPath: c.guarantorPhotoPath,
+                              onPhotoChanged: c.setGuarantorPhoto,
+                              guarantorCnicFrontPath: c.guarantorCnicFrontPath,
+                              guarantorCnicBackPath: c.guarantorCnicBackPath,
+                              onCnicFrontChanged: c.setGuarantorCnicFront,
+                              onCnicBackChanged: c.setGuarantorCnicBack,
+                              isMandatory: c.isGuarantorMandatory,
+                              requiresGuarantorMdmLock:
+                                  c.requiresGuarantorMdmLock,
+                              mdmLockFee:
+                                  c.config.mdmFeeForZone(c.zoneType),
+                              showValidationErrors: c.showValidationErrors,
+                            ),
+                          ],
+                        ),
+                      ),
                       if (c.localError != null) ...[
-                        const SizedBox(height: 8),
-                        Text(c.localError!,
-                            style: const TextStyle(fontSize: 13.5, color: AppColors.errorRed, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 6),
+                        Text(
+                          c.localError!,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: AppColors.errorRed,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ],
-                      const SizedBox(height: 10),
-                      const GracePeriodNoteUi(),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
                     ],
                   ),
-                ),
-              ),
+                );
+              },
             ),
             bottomNavigationBar: ListenableBuilder(
               listenable: c,
               builder: (context, _) => Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                 decoration: const BoxDecoration(
-                    color: AppColors.cardSurface,
-                    border: Border(top: BorderSide(color: AppColors.borderLight))),
+                  color: AppColors.cardSurface,
+                  border:
+                      Border(top: BorderSide(color: AppColors.borderLight)),
+                ),
                 child: SafeArea(
                   child: SubmitOrderButtonUi(
                     isEnabled: c.isBarrierSatisfied,
                     onSubmitCloud: c.isSubmitting
                         ? () {}
                         : () => c.submitOrder(
-                            context: context,
-                            deviceName: args.deviceName,
-                            sourceMode: args.sourceMode,
-                            imeiNo: args.imeiNo),
+                              context: context,
+                              deviceName: args.deviceName,
+                              sourceMode: args.sourceMode,
+                              imeiNo: args.imeiNo,
+                            ),
                   ),
                 ),
               ),

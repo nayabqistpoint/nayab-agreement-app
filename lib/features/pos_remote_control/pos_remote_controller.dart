@@ -310,6 +310,7 @@ class PosRemoteController extends ChangeNotifier {
   }
   void setGeofenceEnabled(bool v) {
     geofenceEnabled = v;
+    PosRemoteConfigService.updateSecurityFlagsImmediately(geofenceEnabled: v);
     notifyListeners();
   }
   Future<void> captureCurrentShopLocation() async {
@@ -389,7 +390,7 @@ class PosRemoteController extends ChangeNotifier {
   void adjustCustMaxMonth(int delta) { custMaxMonth = (custMaxMonth + delta).clamp(6, 36); custDurations.removeWhere((m) => m > custMaxMonth); notifyListeners(); }
   void toggleCustDuration(int m, bool sel) { sel ? (!custDurations.contains(m) ? custDurations.add(m) : null) : custDurations.remove(m); notifyListeners(); }
   void toggleCustomAllowedZone(String z, bool sel) { if (sel) { if (!customAllowedZones.contains(z)) customAllowedZones.add(z); } else if (customAllowedZones.length > 1) { customAllowedZones.remove(z); } notifyListeners(); }
-  void setRequireDeviceActivation(bool v) { requireDeviceActivation = v; notifyListeners(); }
+  void setRequireDeviceActivation(bool v) { requireDeviceActivation = v; PosRemoteConfigService.updateSecurityFlagsImmediately(requireDeviceActivation: v); notifyListeners(); }
   void setShopLogoUrl(String url) { shopLogoUrl = url; notifyListeners(); }
   void setOwnerPhotoUrl(String url) { ownerPhotoUrl = url; notifyListeners(); }
   void setShowShopLogo(bool v) { showShopLogo = v; notifyListeners(); }
