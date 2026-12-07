@@ -13,6 +13,8 @@ class PosRemoteController extends ChangeNotifier {
   late final TextEditingController mobFeeCtrl;
   late final TextEditingController mobRoundCtrl;
   late final TextEditingController mobMdmFeeCtrl;
+  late final TextEditingController mobMdmGraceDaysCtrl;
+  bool mobMdmGraceEnabled = true;
   late final TextEditingController mobOpenBoxValCtrl;
   late final TextEditingController mobMaxRiskCtrl;
   late final TextEditingController adminPinCtrl;
@@ -30,6 +32,8 @@ class PosRemoteController extends ChangeNotifier {
   late final TextEditingController genFeeCtrl;
   late final TextEditingController genRoundCtrl;
   late final TextEditingController genMdmFeeCtrl;
+  late final TextEditingController genMdmGraceDaysCtrl;
+  bool genMdmGraceEnabled = true;
   late final TextEditingController genOpenBoxValCtrl;
   late final TextEditingController genMaxRiskCtrl;
   late final TextEditingController genAdminPinCtrl;
@@ -50,6 +54,8 @@ class PosRemoteController extends ChangeNotifier {
   late final TextEditingController custFeeCtrl;
   late final TextEditingController custRoundCtrl;
   late final TextEditingController custMdmFeeCtrl;
+  late final TextEditingController custMdmGraceDaysCtrl;
+  bool custMdmGraceEnabled = true;
   late final TextEditingController custOpenBoxValCtrl;
   late final TextEditingController custMaxRiskCtrl;
   late final TextEditingController custAdminPinCtrl;
@@ -77,6 +83,7 @@ class PosRemoteController extends ChangeNotifier {
   bool showReservedItems = true;
   bool showSoldItems = true;
   bool showOnOrderItems = true;
+  bool showCategoryBadge = true;
   List<String> mobileGroupingMatchKeys = ['itemName', 'salePrice', 'specs', 'condition'];
   List<String> generalGroupingMatchKeys = ['itemName', 'salePrice', 'specs', 'condition'];
   bool cashSaleEnabled = true;
@@ -276,6 +283,7 @@ class PosRemoteController extends ChangeNotifier {
     showReservedItems = cfg['showReservedItems'] != false;
     showSoldItems = cfg['showSoldItems'] != false;
     showOnOrderItems = cfg['showOnOrderItems'] != false;
+    showCategoryBadge = cfg['showCategoryBadge'] != false;
     final rawMobGrouping =
         cfg['mobileGroupingMatchKeys'] ?? cfg['groupingMatchKeys'];
     mobileGroupingMatchKeys = rawMobGrouping is List
@@ -369,12 +377,14 @@ class PosRemoteController extends ChangeNotifier {
   }
   void setZone(int index) { selectedZoneIndex = index; statusMessage = null; notifyListeners(); }
   void setMobOpenBoxType(String val) { mobOpenBoxType = val; notifyListeners(); }
+  void setMobMdmGraceEnabled(bool v) { mobMdmGraceEnabled = v; notifyListeners(); }
   void setMobCompounding(bool val) { mobCompounding = val; notifyListeners(); }
   void setMobAddFee(bool val) { mobAddFeeToPrincipal = val; notifyListeners(); }
   void adjustMobMaxMonth(int delta) { mobMaxMonth = (mobMaxMonth + delta).clamp(6, 36); mobDurations.removeWhere((m) => m > mobMaxMonth); notifyListeners(); }
   void toggleMobDuration(int m, bool sel) { sel ? (!mobDurations.contains(m) ? mobDurations.add(m) : null) : mobDurations.remove(m); notifyListeners(); }
   void setGenEnabled(bool val) { genEnabled = val; notifyListeners(); }
   void setGenOpenBoxType(String val) { genOpenBoxType = val; notifyListeners(); }
+  void setGenMdmGraceEnabled(bool v) { genMdmGraceEnabled = v; notifyListeners(); }
   void setGenCompounding(bool val) { genCompounding = val; notifyListeners(); }
   void setGenAddFee(bool val) { genAddFeeToPrincipal = val; notifyListeners(); }
   void setGenRequireCustomerMdm(bool val) { genRequireCustomerMdm = val; notifyListeners(); }
@@ -384,6 +394,7 @@ class PosRemoteController extends ChangeNotifier {
   void renameGeneralField(int idx, String label) { final c = label.trim(); if (c.isNotEmpty && idx >= 0 && idx < genCustomFields.length) { genCustomFields[idx]['urduLabel'] = c; notifyListeners(); } }
   void removeGeneralField(int idx) { if (idx >= 0 && idx < genCustomFields.length) { genCustomFields.removeAt(idx); notifyListeners(); } }
   void setCustOpenBoxType(String val) { custOpenBoxType = val; notifyListeners(); }
+  void setCustMdmGraceEnabled(bool v) { custMdmGraceEnabled = v; notifyListeners(); }
   void setCustCompounding(bool val) { custCompounding = val; notifyListeners(); }
   void setCustAddFee(bool val) { custAddFeeToPrincipal = val; notifyListeners(); }
   void setCustRequireCustomerMdm(bool val) { custRequireCustomerMdm = val; notifyListeners(); }
@@ -399,6 +410,7 @@ class PosRemoteController extends ChangeNotifier {
   void setShowReservedItems(bool v) { showReservedItems = v; notifyListeners(); }
   void setShowSoldItems(bool v) { showSoldItems = v; notifyListeners(); }
   void setShowOnOrderItems(bool v) { showOnOrderItems = v; notifyListeners(); }
+  void setShowCategoryBadge(bool v) { showCategoryBadge = v; notifyListeners(); }
   Future<void> saveAllSettings() async {
     if (mobDurations.isEmpty || genDurations.isEmpty || custDurations.isEmpty) {
       isStatusError = true;
@@ -428,6 +440,8 @@ class PosRemoteController extends ChangeNotifier {
       'processingFee': int.tryParse(mobFeeCtrl.text.trim()) ?? 0,
       'roundToNearest': int.tryParse(mobRoundCtrl.text.trim()) ?? 100,
       'mdmLockFee': int.tryParse(mobMdmFeeCtrl.text.trim()) ?? 1000,
+      'mdmGraceEnabled': mobMdmGraceEnabled,
+      'mdmGraceDays': (int.tryParse(mobMdmGraceDaysCtrl.text.trim()) ?? 5).clamp(1, 30),
       'openBoxDeductionType': mobOpenBoxType,
       'openBoxDeductionValue':
           int.tryParse(mobOpenBoxValCtrl.text.trim()) ?? 10,
@@ -450,6 +464,8 @@ class PosRemoteController extends ChangeNotifier {
       'generalProcessingFee': int.tryParse(genFeeCtrl.text.trim()) ?? 0,
       'generalRoundToNearest': int.tryParse(genRoundCtrl.text.trim()) ?? 100,
       'generalMdmLockFee': int.tryParse(genMdmFeeCtrl.text.trim()) ?? 1000,
+      'generalMdmGraceEnabled': genMdmGraceEnabled,
+      'generalMdmGraceDays': (int.tryParse(genMdmGraceDaysCtrl.text.trim()) ?? 5).clamp(1, 30),
       'generalOpenBoxDeductionType': genOpenBoxType,
       'generalOpenBoxDeductionValue':
           int.tryParse(genOpenBoxValCtrl.text.trim()) ?? 10,
@@ -474,6 +490,8 @@ class PosRemoteController extends ChangeNotifier {
       'customProcessingFee': int.tryParse(custFeeCtrl.text.trim()) ?? 0,
       'customRoundToNearest': int.tryParse(custRoundCtrl.text.trim()) ?? 100,
       'customMdmLockFee': int.tryParse(custMdmFeeCtrl.text.trim()) ?? 1000,
+      'customMdmGraceEnabled': custMdmGraceEnabled,
+      'customMdmGraceDays': (int.tryParse(custMdmGraceDaysCtrl.text.trim()) ?? 5).clamp(1, 30),
       'customOpenBoxDeductionType': custOpenBoxType,
       'customOpenBoxDeductionValue':
           int.tryParse(custOpenBoxValCtrl.text.trim()) ?? 10,
@@ -500,6 +518,7 @@ class PosRemoteController extends ChangeNotifier {
       'showReservedItems': showReservedItems,
       'showSoldItems': showSoldItems,
       'showOnOrderItems': showOnOrderItems,
+      'showCategoryBadge': showCategoryBadge,
       'mobileGroupingMatchKeys': mobileGroupingMatchKeys,
       'generalGroupingMatchKeys': generalGroupingMatchKeys,
       'cashSaleEnabled': cashSaleEnabled,
@@ -522,14 +541,14 @@ class PosRemoteController extends ChangeNotifier {
   void dispose() {
     for (final c in [
       mobAdvanceCtrl, mobProfitCheckCtrl, mobProfitNoCheckCtrl, mobIncrementCtrl,
-      mobDueDayCtrl, mobGraceDaysCtrl, mobFeeCtrl, mobRoundCtrl, mobMdmFeeCtrl,
+      mobDueDayCtrl, mobGraceDaysCtrl, mobFeeCtrl, mobRoundCtrl, mobMdmFeeCtrl, mobMdmGraceDaysCtrl,
       mobOpenBoxValCtrl, mobMaxRiskCtrl, adminPinCtrl, genAdvanceCtrl,
       genProfitCheckCtrl, genProfitNoCheckCtrl, genIncrementCtrl, genDueDayCtrl,
-      genGraceDaysCtrl, genFeeCtrl, genRoundCtrl, genMdmFeeCtrl,
+      genGraceDaysCtrl, genFeeCtrl, genRoundCtrl, genMdmFeeCtrl, genMdmGraceDaysCtrl,
       genOpenBoxValCtrl, genMaxRiskCtrl, genAdminPinCtrl, custAdvanceCtrl,
       custProfitCheckCtrl, custProfitNoCheckCtrl, custIncrementCtrl,
       custDueDayCtrl, custGraceDaysCtrl, custFeeCtrl, custRoundCtrl,
-      custMdmFeeCtrl, custOpenBoxValCtrl, custMaxRiskCtrl, custAdminPinCtrl,
+      custMdmFeeCtrl, custMdmGraceDaysCtrl, custOpenBoxValCtrl, custMaxRiskCtrl, custAdminPinCtrl,
       geofenceRadiusCtrl, shopLatCtrl, shopLngCtrl, shopNameCtrl,
       shopSubtitleCtrl, tickerTextCtrl, cashMarkupValCtrl,
       cashMinFloorValCtrl, cashMaxCeilingValCtrl,

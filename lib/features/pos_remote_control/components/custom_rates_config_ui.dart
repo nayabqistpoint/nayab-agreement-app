@@ -366,3 +366,4 @@ class CustomRatesConfigUi extends StatelessWidget {
     );
   }
 }
+

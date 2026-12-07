@@ -112,6 +112,7 @@ class PosPendingOrdersService {
         mappedFields['اسٹاک آئی ڈی'] = joinedIds;
       }
     }
+    for (final k in ['customerCnicFrontUrl', 'customerCnicBackUrl', 'guarantorCnicFrontUrl', 'guarantorCnicBackUrl']) { final v = order[k]?.toString().trim() ?? ''; if (v.isNotEmpty && v != 'null') mappedFields['_$k'] = v; }
     if (mappedFields.isEmpty) return;
     await HiveBoxManager.putBatch(
       boxName: BoxNames.agreementDraftBox,
@@ -215,3 +216,4 @@ class PosPendingOrdersService {
     } catch (_) {}
   }
 }
+

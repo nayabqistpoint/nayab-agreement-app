@@ -47,7 +47,7 @@ class AgreementCounterController extends ChangeNotifier {
 
   void loadTemplates() {
     final all = CounterStorageHandlerService.getAllTemplates();
-    availableTemplates = all.keys.toList();
+    availableTemplates = [...all.keys, 'شناختی کارڈ کاپی (CNIC A4)'];
     templateModelsMap.clear();
     for (var entry in all.entries) {
       templateModelsMap[entry.key] = DocumentTemplateModel.fromMap(entry.value);

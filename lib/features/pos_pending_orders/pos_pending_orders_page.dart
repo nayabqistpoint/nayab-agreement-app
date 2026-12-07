@@ -64,7 +64,12 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
   Future<void> _handleOrderSelection(PosOrderRecord selectedOrder) async {
     final id = selectedOrder['id']?.toString() ?? '';
     final customer = selectedOrder['customerName']?.toString() ?? 'کسٹمر';
-    if (_requiresStockPurchaseFirst(selectedOrder)) {
+    bool hasUrl(dynamic v) => v != null && v.toString().trim().isNotEmpty && v.toString().trim() != 'null';
+    final hasGuar = (selectedOrder['guarantorName']?.toString().trim() ?? '').isNotEmpty;
+    final bool isCnicMissing = !hasUrl(selectedOrder['customerCnicFrontUrl']) ||
+        !hasUrl(selectedOrder['customerCnicBackUrl']) ||
+        (hasGuar && (!hasUrl(selectedOrder['guarantorCnicFrontUrl']) || !hasUrl(selectedOrder['guarantorCnicBackUrl'])));
+    if (_requiresStockPurchaseFirst(selectedOrder) || isCnicMissing) {
       Navigator.push(
         context,
         MaterialPageRoute(

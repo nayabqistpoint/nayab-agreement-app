@@ -6,6 +6,7 @@ import '../../core/services/tags_bank_service.dart';
 import '../../core/widgets/portable_image_ui.dart';
 import '../customer_detail/components/customer_media_viewer_modal_ui.dart';
 import '../stock_inventory/stock_inventory_page.dart';
+import 'components/order_cnic_gate_card_ui.dart';
 import 'components/order_mirror_invoice_card_ui.dart';
 import 'services/order_invoice_calculator_service.dart';
 import 'services/pos_pending_orders_service.dart';
@@ -29,6 +30,7 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
   final PageController _pageController = PageController();
   final TextEditingController _itemNameEditCtrl = TextEditingController();
   int _activeSlide = 0;
+  int _selectedPartyTab = 0; // 0 = خریدار, 1 = ضامن
   bool _isNameSavedBadge = false;
 
   @override
@@ -42,19 +44,19 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
     if (id.isNotEmpty) {
       final box = HiveBoxManager.getBox(BoxNames.shopOrdersBox);
       final raw = box.get(id);
-      if (raw is Map) {
-        return PosOrderRecord.from(raw);
-      }
+      if (raw is Map) return PosOrderRecord.from(raw);
     }
     return widget.order;
   }
 
-  Future<void> _saveCorrectedItemName(PosOrderRecord o,
-      {bool showSnack = true}) async {
+  bool _hasValidUrl(dynamic v) {
+    final s = v?.toString().trim() ?? '';
+    return s.isNotEmpty && s != 'null';
+  }
+
+  Future<void> _saveCorrectedItemName(PosOrderRecord o, {bool showSnack = true}) async {
     final clean = _itemNameEditCtrl.text.trim();
-    if (clean.isEmpty || clean == (o['itemName']?.toString().trim() ?? '')) {
-      return;
-    }
+    if (clean.isEmpty || clean == (o['itemName']?.toString().trim() ?? '')) return;
     final id = o['id']?.toString() ?? '';
     if (id.isEmpty) return;
     final nowIso = DateTime.now().toUtc().toIso8601String();
@@ -62,19 +64,13 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
       ..['itemName'] = clean
       ..['updatedAt'] = nowIso
       ..['isSynced'] = false;
-    if (updated['itemsBreakdown'] is List &&
-        (updated['itemsBreakdown'] as List).length == 1) {
+    if (updated['itemsBreakdown'] is List && (updated['itemsBreakdown'] as List).length == 1) {
       final firstLine = updated['itemsBreakdown'][0];
       if (firstLine is Map) {
-        updated['itemsBreakdown'] = [
-          Map<String, dynamic>.from(firstLine)..['itemName'] = clean
-        ];
+        updated['itemsBreakdown'] = [Map<String, dynamic>.from(firstLine)..['itemName'] = clean];
       }
     }
-    await HiveBoxManager.putBatch(
-      boxName: BoxNames.shopOrdersBox,
-      entries: {id: updated},
-    );
+    await HiveBoxManager.putBatch(boxName: BoxNames.shopOrdersBox, entries: {id: updated});
     final stkId = o['stockId']?.toString().trim() ?? '';
     if (stkId.isNotEmpty && stkId != 'null') {
       final stkBox = HiveBoxManager.getBox(BoxNames.stockBox);
@@ -84,19 +80,13 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
           ..['itemName'] = clean
           ..['updatedAt'] = nowIso
           ..['isSynced'] = false;
-        await HiveBoxManager.putBatch(
-          boxName: BoxNames.stockBox,
-          entries: {stkId: upStk},
-        );
+        await HiveBoxManager.putBatch(boxName: BoxNames.stockBox, entries: {stkId: upStk});
       }
     }
     if (mounted) setState(() => _isNameSavedBadge = true);
     if (showSnack && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✅ نیا نام محفوظ ہو گیا!'),
-          backgroundColor: AppColors.successGreen,
-        ),
+        const SnackBar(content: Text('✅ نیا نام محفوظ ہو گیا!'), backgroundColor: AppColors.successGreen),
       );
     }
   }
@@ -104,35 +94,22 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
   bool _requiresStockPurchase(PosOrderRecord o) {
     final stockId = o['stockId']?.toString().trim() ?? '';
     final sourceMode = (o['sourceMode']?.toString() ?? '').toUpperCase();
-    final isCustom = o['isCustomEstimate'] == true ||
-        sourceMode == 'CUSTOM_ESTIMATE' ||
-        sourceMode == 'ON_ORDER';
+    final isCustom = o['isCustomEstimate'] == true || sourceMode == 'CUSTOM_ESTIMATE' || sourceMode == 'ON_ORDER';
     if (stockId.isEmpty || stockId == 'null') return true;
     final stockBox = HiveBoxManager.getBox(BoxNames.stockBox);
     final rawStock = stockBox.get(stockId);
     if (rawStock is Map) {
       final st = (rawStock['status']?.toString() ?? '').toUpperCase();
-      final cat =
-          (rawStock['productCategory']?.toString() ?? 'MOBILE').toUpperCase();
+      final cat = (rawStock['productCategory']?.toString() ?? 'MOBILE').toUpperCase();
       final code = cat == 'ELECTRONICS'
           ? (rawStock['serialNo']?.toString().trim() ?? '')
           : (rawStock['imeiNo']?.toString().trim() ?? '');
-      if (st == 'ON_ORDER' ||
-          rawStock['isOnOrder'] == true ||
-          rawStock['needsPurchaseVerification'] == true ||
-          code.isEmpty ||
-          code == 'null') {
+      if (st == 'ON_ORDER' || rawStock['isOnOrder'] == true || rawStock['needsPurchaseVerification'] == true || code.isEmpty || code == 'null') {
         return true;
       }
       return false;
     }
     return isCustom;
-  }
-
-  bool _isGeneralCategory(PosOrderRecord o) {
-    final cat = (o['productCategory']?.toString() ?? '').toUpperCase();
-    final zone = (o['zoneType']?.toString() ?? '').toUpperCase();
-    return cat == 'ELECTRONICS' || zone == 'ELECTRONICS';
   }
 
   Future<void> _openPrefilledStockPurchase(PosOrderRecord o) async {
@@ -147,23 +124,25 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
         (enriched['salePrice'] as num?)?.toInt() ??
         (enriched['totalContractAmount'] as num?)?.toInt() ??
         0;
-    final Map<String, dynamic> prefill = {
-      ...enriched,
-      'itemName': correctedName,
-      'existingStockId': freshOrder['stockId']?.toString() ?? '',
-      'purchasePrice': enriched['purchasePrice'] ?? 0,
-      'salePrice': salePrice,
-      'imeiNo': '',
-      'serialNo': '',
-      'isOnOrder': false,
-    };
+    final cat = (freshOrder['productCategory']?.toString() ?? '').toUpperCase();
+    final zone = (freshOrder['zoneType']?.toString() ?? '').toUpperCase();
+    final isGen = cat == 'ELECTRONICS' || zone == 'ELECTRONICS';
     await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => StockInventoryPage(
-          prefillOrderData: prefill,
+          prefillOrderData: {
+            ...enriched,
+            'itemName': correctedName,
+            'existingStockId': freshOrder['stockId']?.toString() ?? '',
+            'purchasePrice': enriched['purchasePrice'] ?? 0,
+            'salePrice': salePrice,
+            'imeiNo': '',
+            'serialNo': '',
+            'isOnOrder': false,
+          },
           linkToOrderId: freshOrder['id']?.toString(),
-          initialCategoryIndex: _isGeneralCategory(freshOrder) ? 1 : 0,
+          initialCategoryIndex: isGen ? 1 : 0,
         ),
       ),
     );
@@ -180,42 +159,76 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
     super.dispose();
   }
 
-  List<({String label, String url, IconData fallbackIcon})> _buildPhotoSlides(
-    PosOrderRecord o,
-  ) {
+  List<({String label, String url, IconData fallbackIcon})> _buildSlidesForTab(PosOrderRecord o) {
     final List<({String label, String url, IconData fallbackIcon})> slides = [];
-    final custPhoto = o['customerPhotoUrl']?.toString().trim() ?? '';
-    slides.add((
-      label: 'خریدار کی تصویر (${o['customerName'] ?? ''})',
-      url: custPhoto,
-      fallbackIcon: Icons.person_rounded,
-    ));
-    final guarName = o['guarantorName']?.toString().trim() ?? '';
-    final guarPhoto = o['guarantorPhotoUrl']?.toString().trim() ?? '';
-    if (guarName.isNotEmpty || (guarPhoto.isNotEmpty && guarPhoto != 'null')) {
+    if (_selectedPartyTab == 0) {
       slides.add((
-        label: 'ضامن کی تصویر ($guarName)',
-        url: guarPhoto,
+        label: 'خریدار کی تصویر (${o['customerName'] ?? ''})',
+        url: o['customerPhotoUrl']?.toString().trim() ?? '',
+        fallbackIcon: Icons.person_rounded,
+      ));
+      final cFront = o['customerCnicFrontUrl']?.toString().trim() ?? '';
+      if (_hasValidUrl(cFront)) {
+        slides.add((label: 'خریدار CNIC (فرنٹ)', url: cFront, fallbackIcon: Icons.credit_card_rounded));
+      }
+      final cBack = o['customerCnicBackUrl']?.toString().trim() ?? '';
+      if (_hasValidUrl(cBack)) {
+        slides.add((label: 'خریدار CNIC (بیک)', url: cBack, fallbackIcon: Icons.credit_card_outlined));
+      }
+    } else {
+      slides.add((
+        label: 'ضامن کی تصویر (${o['guarantorName'] ?? ''})',
+        url: o['guarantorPhotoUrl']?.toString().trim() ?? '',
         fallbackIcon: Icons.shield_outlined,
       ));
-    }
-    final cFront = o['customerCnicFrontUrl']?.toString().trim() ?? '';
-    if (cFront.isNotEmpty && cFront != 'null') {
-      slides.add((label: 'خریدار CNIC (فرنٹ)', url: cFront, fallbackIcon: Icons.credit_card_rounded));
-    }
-    final cBack = o['customerCnicBackUrl']?.toString().trim() ?? '';
-    if (cBack.isNotEmpty && cBack != 'null') {
-      slides.add((label: 'خریدار CNIC (بیک)', url: cBack, fallbackIcon: Icons.credit_card_outlined));
-    }
-    final gFront = o['guarantorCnicFrontUrl']?.toString().trim() ?? '';
-    if (gFront.isNotEmpty && gFront != 'null') {
-      slides.add((label: 'ضامن CNIC (فرنٹ)', url: gFront, fallbackIcon: Icons.credit_card_rounded));
-    }
-    final gBack = o['guarantorCnicBackUrl']?.toString().trim() ?? '';
-    if (gBack.isNotEmpty && gBack != 'null') {
-      slides.add((label: 'ضامن CNIC (بیک)', url: gBack, fallbackIcon: Icons.credit_card_outlined));
+      final gFront = o['guarantorCnicFrontUrl']?.toString().trim() ?? '';
+      if (_hasValidUrl(gFront)) {
+        slides.add((label: 'ضامن CNIC (فرنٹ)', url: gFront, fallbackIcon: Icons.credit_card_rounded));
+      }
+      final gBack = o['guarantorCnicBackUrl']?.toString().trim() ?? '';
+      if (_hasValidUrl(gBack)) {
+        slides.add((label: 'ضامن CNIC (بیک)', url: gBack, fallbackIcon: Icons.credit_card_outlined));
+      }
     }
     return slides;
+  }
+
+  Widget _partyTabButton(int index, String label, IconData icon) {
+    final active = _selectedPartyTab == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _selectedPartyTab = index;
+            _activeSlide = 0;
+            if (_pageController.hasClients) _pageController.jumpToPage(0);
+          });
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          decoration: BoxDecoration(
+            color: active ? AppColors.goldHighlight : Colors.black54,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: active ? Colors.white : Colors.white30),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: active ? AppColors.textDark : Colors.white),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: active ? AppColors.textDark : Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _infoTile(String label, String value, {Color? valueColor}) {
@@ -227,24 +240,10 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
         children: [
           SizedBox(
             width: 115,
-            child: Text(
-              '$label:',
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textMuted,
-              ),
-            ),
+            child: Text('$label:', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
           ),
           Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-                color: valueColor ?? AppColors.textDark,
-              ),
-            ),
+            child: Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: valueColor ?? AppColors.textDark)),
           ),
         ],
       ),
@@ -260,29 +259,30 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
         builder: (context, _, _) {
           final o = _liveOrder;
           final invoice = OrderInvoiceCalculatorService.buildInvoice(o);
-          final slides = _buildPhotoSlides(o);
+          final hasGuarantor = (o['guarantorName']?.toString().trim() ?? '').isNotEmpty || _hasValidUrl(o['guarantorPhotoUrl']);
+          if (!hasGuarantor && _selectedPartyTab == 1) _selectedPartyTab = 0;
+          final slides = _buildSlidesForTab(o);
+          final safeSlideIdx = _activeSlide.clamp(0, slides.length - 1);
           final bool needsPurchase = _requiresStockPurchase(o);
+          final bool isCnicComplete = _hasValidUrl(o['customerCnicFrontUrl']) &&
+              _hasValidUrl(o['customerCnicBackUrl']) &&
+              (!hasGuarantor || (_hasValidUrl(o['guarantorCnicFrontUrl']) && _hasValidUrl(o['guarantorCnicBackUrl'])));
           final status = (o['status']?.toString() ?? '').toUpperCase();
-          final bool isClosed = status == 'AGREEMENT_COMPLETED' ||
-              status == 'DISMISSED_BY_COUNTER';
-          final bool isHighRisk = o['isRiskOverLimit'] == true ||
-              o['adminOverrideApplied'] == true;
+          final bool isClosed = status == 'AGREEMENT_COMPLETED' || status == 'DISMISSED_BY_COUNTER';
+          final bool isHighRisk = o['isRiskOverLimit'] == true || o['adminOverrideApplied'] == true;
           final int netRisk = (o['netRiskAmount'] as num?)?.toInt() ?? 0;
           final int maxRisk = (o['maxRiskLimit'] as num?)?.toInt() ?? 0;
-          final String guaranteeLabel =
-              o['guaranteeType']?.toString() == 'BANK_CHEQUE'
-                  ? 'بینک چیک (${o['bankName'] ?? ''} - ${o['chequeNo'] ?? ''})'
-                  : 'قانونی اسٹام و پرنوٹ';
+          final String guaranteeLabel = o['guaranteeType']?.toString() == 'BANK_CHEQUE'
+              ? 'بینک چیک (${o['bankName'] ?? ''} - ${o['chequeNo'] ?? ''})'
+              : 'قانونی اسٹام و پرنوٹ';
+
           return Directionality(
             textDirection: TextDirection.rtl,
             child: Scaffold(
               backgroundColor: AppColors.backgroundLight,
               appBar: AppBar(
                 toolbarHeight: 64,
-                title: const Text(
-                  'مکمل آرڈر و کسٹمر پروفائل',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19),
-                ),
+                title: const Text('مکمل آرڈر و کسٹمر پروفائل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19)),
                 backgroundColor: AppColors.primaryEmerald,
                 foregroundColor: Colors.white,
               ),
@@ -291,26 +291,20 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Container(
-                      height: MediaQuery.of(context).size.height * 0.36,
+                      height: MediaQuery.of(context).size.height * 0.38,
                       color: AppColors.deepForestEmerald,
                       child: Stack(
                         children: [
                           PageView.builder(
                             controller: _pageController,
                             itemCount: slides.length,
-                            onPageChanged: (idx) =>
-                                setState(() => _activeSlide = idx),
+                            onPageChanged: (idx) => setState(() => _activeSlide = idx),
                             itemBuilder: (context, index) {
                               final slide = slides[index];
-                              final hasImg =
-                                  slide.url.isNotEmpty && slide.url != 'null';
+                              final hasImg = _hasValidUrl(slide.url);
                               return GestureDetector(
                                 onTap: hasImg
-                                    ? () => CustomerMediaViewerModalUi.show(
-                                          context,
-                                          title: slide.label,
-                                          imagePath: slide.url,
-                                        )
+                                    ? () => CustomerMediaViewerModalUi.show(context, title: slide.label, imagePath: slide.url)
                                     : null,
                                 child: Container(
                                   color: Colors.black87,
@@ -325,43 +319,42 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                               );
                             },
                           ),
+                          if (hasGuarantor)
+                            Positioned(
+                              top: 8,
+                              right: 10,
+                              left: 10,
+                              child: Row(
+                                children: [
+                                  _partyTabButton(0, 'خریدار تصویر و کارڈ', Icons.person_rounded),
+                                  const SizedBox(width: 8),
+                                  _partyTabButton(1, 'ضامن تصویر و کارڈ', Icons.shield_outlined),
+                                ],
+                              ),
+                            ),
                           Positioned(
                             bottom: 8,
                             right: 10,
                             left: 10,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
                                 color: Colors.black.withValues(alpha: 0.75),
                                 borderRadius: BorderRadius.circular(9),
-                                border: Border.all(
-                                  color: AppColors.goldHighlight,
-                                  width: 1.3,
-                                ),
+                                border: Border.all(color: AppColors.goldHighlight, width: 1.3),
                               ),
                               child: Row(
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      slides[_activeSlide].label,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 14,
-                                      ),
+                                      slides[safeSlideIdx].label,
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
                                     ),
                                   ),
                                   if (slides.length > 1)
                                     Text(
-                                      '${_activeSlide + 1} / ${slides.length} (سوائپ کریں)',
-                                      style: const TextStyle(
-                                        color: AppColors.goldHighlight,
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 12,
-                                      ),
+                                      '${safeSlideIdx + 1} / ${slides.length} (سوائپ / زوم)',
+                                      style: const TextStyle(color: AppColors.goldHighlight, fontWeight: FontWeight.w900, fontSize: 12),
                                     ),
                                 ],
                               ),
@@ -382,33 +375,13 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFEF2F2),
                                 borderRadius: BorderRadius.circular(11),
-                                border: Border.all(
-                                  color: AppColors.errorRed,
-                                  width: 1.8,
-                                ),
+                                border: Border.all(color: AppColors.errorRed, width: 1.8),
                               ),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.gpp_maybe_rounded,
-                                    color: AppColors.errorRed,
-                                    size: 24,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      netRisk > 0 && maxRisk > 0
-                                          ? '🚨 ہائی رسک آرڈر الرٹ: اس سودے کی ادھار رقم (Rs. $netRisk) مقررہ رسک حد (Rs. $maxRisk) سے زائد ہے اور ایڈمن PIN سے منظور شدہ ہے۔'
-                                          : '🚨 ہائی رسک آرڈر الرٹ: یہ آرڈر مقررہ رسک حد سے زائد ہے اور ایڈمن PIN سے منظور شدہ ہے۔',
-                                      style: const TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w900,
-                                        color: AppColors.errorRed,
-                                        height: 1.4,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                netRisk > 0 && maxRisk > 0
+                                    ? '🚨 ہائی رسک آرڈر الرٹ: ادھار رقم (Rs. $netRisk) مقررہ حد (Rs. $maxRisk) سے زائد ہے اور ایڈمن PIN سے منظور شدہ ہے۔'
+                                    : '🚨 ہائی رسک آرڈر الرٹ: یہ آرڈر مقررہ رسک حد سے زائد ہے اور ایڈمن PIN سے منظور شدہ ہے۔',
+                                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: AppColors.errorRed, height: 1.4),
                               ),
                             ),
                           if (needsPurchase)
@@ -418,33 +391,14 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFFF7ED),
                                 borderRadius: BorderRadius.circular(11),
-                                border: Border.all(
-                                  color: AppColors.pendingOrange,
-                                  width: 1.6,
-                                ),
+                                border: Border.all(color: AppColors.pendingOrange, width: 1.6),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  const Row(
-                                    children: [
-                                      Icon(
-                                        Icons.shopping_cart_checkout_rounded,
-                                        color: AppColors.pendingOrange,
-                                        size: 22,
-                                      ),
-                                      SizedBox(width: 7),
-                                      Expanded(
-                                        child: Text(
-                                          '🛒 اس آئٹم کی خریداری و IMEI نمبر ابھی درج نہیں ہے؛ پہلے ماڈل کا نام چیک/درست کریں اور پھر خریداری مکمل کریں:',
-                                          style: TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w900,
-                                            color: Color(0xFF9A3412),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                  const Text(
+                                    '🛒 اس آئٹم کی خریداری و IMEI نمبر ابھی درج نہیں ہے؛ پہلے ماڈل کا نام درست کریں اور پھر خریداری مکمل کریں:',
+                                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF9A3412)),
                                   ),
                                   const SizedBox(height: 8),
                                   Row(
@@ -453,28 +407,15 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                                         child: TextField(
                                           controller: _itemNameEditCtrl,
                                           onChanged: (_) {
-                                            if (_isNameSavedBadge) {
-                                              setState(() =>
-                                                  _isNameSavedBadge = false);
-                                            }
+                                            if (_isNameSavedBadge) setState(() => _isNameSavedBadge = false);
                                           },
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w900,
-                                          ),
+                                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
                                           decoration: InputDecoration(
                                             isDense: true,
                                             labelText: 'ماڈل کا نام (درست کریں)',
-                                            contentPadding:
-                                                const EdgeInsets.symmetric(
-                                                    horizontal: 10,
-                                                    vertical: 10),
                                             filled: true,
                                             fillColor: Colors.white,
-                                            border: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
+                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                                           ),
                                         ),
                                       ),
@@ -483,37 +424,14 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                                         onTap: () => _saveCorrectedItemName(o),
                                         borderRadius: BorderRadius.circular(8),
                                         child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 11, vertical: 10),
+                                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
                                           decoration: BoxDecoration(
-                                            color: _isNameSavedBadge
-                                                ? AppColors.successGreen
-                                                : AppColors.primaryEmerald,
-                                            borderRadius:
-                                                BorderRadius.circular(8),
+                                            color: _isNameSavedBadge ? AppColors.successGreen : AppColors.primaryEmerald,
+                                            borderRadius: BorderRadius.circular(8),
                                           ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                _isNameSavedBadge
-                                                    ? Icons.check_circle_rounded
-                                                    : Icons.save_outlined,
-                                                size: 17,
-                                                color: Colors.white,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Text(
-                                                _isNameSavedBadge
-                                                    ? 'محفوظ'
-                                                    : 'سیو',
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w900,
-                                                ),
-                                              ),
-                                            ],
+                                          child: Text(
+                                            _isNameSavedBadge ? 'محفوظ ✓' : 'سیو',
+                                            style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w900),
                                           ),
                                         ),
                                       ),
@@ -521,26 +439,14 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                                   ),
                                   const SizedBox(height: 8),
                                   ElevatedButton.icon(
-                                    onPressed: () =>
-                                        _openPrefilledStockPurchase(o),
-                                    icon: const Icon(
-                                        Icons.add_shopping_cart_rounded,
-                                        size: 19),
-                                    label: const Text(
-                                      'اسٹاک خریداری و IMEI درج کریں (پری فِلڈ)',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
+                                    onPressed: () => _openPrefilledStockPurchase(o),
+                                    icon: const Icon(Icons.add_shopping_cart_rounded, size: 19),
+                                    label: const Text('اسٹاک خریداری و IMEI درج کریں (پری فِلڈ)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: AppColors.pendingOrange,
                                       foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 11),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(9),
-                                      ),
+                                      padding: const EdgeInsets.symmetric(vertical: 11),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
                                     ),
                                   ),
                                 ],
@@ -550,8 +456,7 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                             invoice: invoice,
                             advance: (o['advance'] as num?)?.toInt() ?? 0,
                             monthly: (o['monthlyAmount'] as num?)?.toInt() ?? 0,
-                            totalMonths:
-                                (o['totalMonths'] as num?)?.toInt() ?? 0,
+                            totalMonths: (o['totalMonths'] as num?)?.toInt() ?? 0,
                             guaranteeText: guaranteeLabel,
                           ),
                           const SizedBox(height: 9),
@@ -565,65 +470,51 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  '1. خریدار کے مکمل کوائف:',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
-                                    color: AppColors.primaryEmerald,
-                                  ),
-                                ),
+                                const Text('1. خریدار کے مکمل کوائف و شناختی کارڈ*:', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primaryEmerald)),
                                 const Divider(height: 12),
-                                _infoTile('پورا نام',
-                                    o['customerName']?.toString() ?? ''),
-                                _infoTile('ولدیت / قوم',
-                                    '${o['customerFatherName'] ?? ''} (${o['customerCaste'] ?? ''})'),
-                                _infoTile('شناختی کارڈ',
-                                    o['customerCnic']?.toString() ?? ''),
-                                _infoTile('رابطہ نمبر',
-                                    o['customerPhone']?.toString() ?? ''),
-                                _infoTile('سرپرست فون',
-                                    o['guardianPhone']?.toString() ?? ''),
-                                _infoTile('رہائشی پتہ',
-                                    o['customerAddress']?.toString() ?? ''),
+                                _infoTile('پورا نام', o['customerName']?.toString() ?? ''),
+                                _infoTile('ولدیت / قوم', '${o['customerFatherName'] ?? ''} (${o['customerCaste'] ?? ''})'),
+                                _infoTile('شناختی کارڈ', o['customerCnic']?.toString() ?? ''),
+                                _infoTile('رابطہ نمبر', o['customerPhone']?.toString() ?? ''),
+                                _infoTile('سرپرست فون', o['guardianPhone']?.toString() ?? ''),
+                                _infoTile('رہائشی پتہ', o['customerAddress']?.toString() ?? ''),
+                                OrderCnicGateCardUi(
+                                  order: o,
+                                  title: 'خریدار CNIC',
+                                  frontKey: 'customerCnicFrontUrl',
+                                  backKey: 'customerCnicBackUrl',
+                                  cnicForFolder: o['customerCnic']?.toString() ?? '',
+                                ),
                               ],
                             ),
                           ),
-                          if ((o['guarantorName']?.toString().trim() ?? '')
-                              .isNotEmpty) ...[
+                          if (hasGuarantor) ...[
                             const SizedBox(height: 9),
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
                                 color: AppColors.cardSurface,
                                 borderRadius: BorderRadius.circular(11),
-                                border: Border.all(
-                                    color: AppColors.pendingOrange, width: 1.2),
+                                border: Border.all(color: AppColors.pendingOrange, width: 1.2),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    '2. ضامن کے مکمل کوائف:',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w900,
-                                      color: AppColors.pendingOrange,
-                                    ),
-                                  ),
+                                  const Text('2. ضامن کے مکمل کوائف و شناختی کارڈ*:', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.pendingOrange)),
                                   const Divider(height: 12),
-                                  _infoTile('ضامن نام',
-                                      o['guarantorName']?.toString() ?? ''),
-                                  _infoTile('ضامن ولدیت',
-                                      o['guarantorFatherName']?.toString() ?? ''),
-                                  _infoTile('ضامن شناختی کارڈ',
-                                      o['guarantorCnic']?.toString() ?? ''),
-                                  _infoTile('ضامن موبائل',
-                                      o['guarantorPhone']?.toString() ?? ''),
-                                  _infoTile('رشتہ / تعلق',
-                                      o['guarantorRelation']?.toString() ?? ''),
-                                  _infoTile('ضامن پتہ',
-                                      o['guarantorAddress']?.toString() ?? ''),
+                                  _infoTile('ضامن نام', o['guarantorName']?.toString() ?? ''),
+                                  _infoTile('ضامن ولدیت', o['guarantorFatherName']?.toString() ?? ''),
+                                  _infoTile('ضامن شناختی کارڈ', o['guarantorCnic']?.toString() ?? ''),
+                                  _infoTile('ضامن موبائل', o['guarantorPhone']?.toString() ?? ''),
+                                  _infoTile('رشتہ / تعلق', o['guarantorRelation']?.toString() ?? ''),
+                                  _infoTile('ضامن پتہ', o['guarantorAddress']?.toString() ?? ''),
+                                  OrderCnicGateCardUi(
+                                    order: o,
+                                    title: 'ضامن CNIC',
+                                    frontKey: 'guarantorCnicFrontUrl',
+                                    backKey: 'guarantorCnicBackUrl',
+                                    cnicForFolder: o['guarantorCnic']?.toString() ?? '',
+                                  ),
                                 ],
                               ),
                             ),
@@ -649,34 +540,31 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                         child: ElevatedButton.icon(
                           onPressed: needsPurchase
                               ? () => _openPrefilledStockPurchase(o)
-                              : () {
-                                  Navigator.pop(context);
-                                  widget.onLoadToCounter(o);
-                                },
+                              : (isCnicComplete
+                                  ? () {
+                                      Navigator.pop(context);
+                                      widget.onLoadToCounter(o);
+                                    }
+                                  : null),
                           icon: Icon(
                             needsPurchase
                                 ? Icons.add_shopping_cart_rounded
-                                : Icons.assignment_turned_in_rounded,
+                                : (isCnicComplete ? Icons.assignment_turned_in_rounded : Icons.lock_outline_rounded),
                             size: 20,
                           ),
                           label: Text(
                             needsPurchase
                                 ? 'پہلے اسٹاک خریداری درج کریں'
-                                : 'کاؤنٹر بالٹی میں لوڈ کریں',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
-                            ),
+                                : (isCnicComplete ? 'کاؤنٹر بالٹی میں لوڈ کریں' : 'پہلے CNIC فرنٹ و بیک لگائیں*'),
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: needsPurchase
-                                ? AppColors.pendingOrange
-                                : AppColors.primaryEmerald,
+                            backgroundColor: needsPurchase ? AppColors.pendingOrange : AppColors.primaryEmerald,
+                            disabledBackgroundColor: Colors.grey.shade400,
                             foregroundColor: Colors.white,
+                            disabledForegroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 13),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
                         ),
                       ),
@@ -691,20 +579,11 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                             },
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.errorRed,
-                              side: const BorderSide(
-                                  color: AppColors.errorRed, width: 1.5),
+                              side: const BorderSide(color: AppColors.errorRed, width: 1.5),
                               padding: const EdgeInsets.symmetric(vertical: 13),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
-                            child: const Text(
-                              'ختم کریں',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
+                            child: const Text('ختم کریں', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
                           ),
                         ),
                       ],

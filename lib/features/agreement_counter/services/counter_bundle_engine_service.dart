@@ -80,6 +80,7 @@ class CounterBundleEngineService {
     final Set<String> fieldSet = {};
 
     for (final title in selectedTitles) {
+      if (title == 'شناختی کارڈ کاپی (CNIC A4)') { allPages.add(BundlePageMeta(templateTitle: title, mode: DocumentMode.plainDocument, text: '__CNIC_A4_SHEET__', stampBg: null, topMargin: 0, bottomMargin: 0, sideMargin: 0, fontSize: fontSize, isFirstPageOfDoc: true, originalPaperSize: 'A4', floatingBoxes: const [], fieldValues: fieldValues)); continue; }
       final raw = box.get(title);
       if (raw == null || raw is! Map) continue;
       final doc = DocumentTemplateModel.fromMap(Map<String, dynamic>.from(raw));

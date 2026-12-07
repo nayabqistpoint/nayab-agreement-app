@@ -3,6 +3,7 @@ import '../../../../core/models/document_template_model.dart';
 import '../../pdf_editor/components/pdf_form_counter_preview.dart';
 import '../../stamp_agreement/components/stamp_counter_preview.dart';
 import '../services/counter_bundle_engine_service.dart';
+import 'cnic_copy_a4_sheet_ui.dart';
 
 class CounterCanvasViewerUi extends StatelessWidget {
   final bool isLoading;
@@ -59,7 +60,7 @@ class CounterCanvasViewerUi extends StatelessWidget {
                             : null,
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 20.0),
-                          child: isFormFiller
+                          child: page.text == '__CNIC_A4_SHEET__' ? CnicCopyA4SheetUi(fieldValues: page.fieldValues) : isFormFiller
                               ? PdfFormCounterPreview(
                                   bgImage: page.stampBg,
                                   paperSize: page.originalPaperSize,
