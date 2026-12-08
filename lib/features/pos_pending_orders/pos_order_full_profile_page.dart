@@ -175,6 +175,14 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
       if (_hasValidUrl(cBack)) {
         slides.add((label: 'خریدار CNIC (بیک)', url: cBack, fallbackIcon: Icons.credit_card_outlined));
       }
+      final chqFront = o['chequeFrontUrl']?.toString().trim() ?? '';
+      if (_hasValidUrl(chqFront)) {
+        slides.add((label: 'بینک چیک (فرنٹ)', url: chqFront, fallbackIcon: Icons.account_balance_rounded));
+      }
+      final chqBack = o['chequeBackUrl']?.toString().trim() ?? '';
+      if (_hasValidUrl(chqBack)) {
+        slides.add((label: 'بینک چیک (بیک)', url: chqBack, fallbackIcon: Icons.account_balance_outlined));
+      }
     } else {
       slides.add((
         label: 'ضامن کی تصویر (${o['guarantorName'] ?? ''})',

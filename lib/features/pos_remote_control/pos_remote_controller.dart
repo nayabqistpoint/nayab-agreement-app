@@ -84,6 +84,18 @@ class PosRemoteController extends ChangeNotifier {
   bool showSoldItems = true;
   bool showOnOrderItems = true;
   bool showCategoryBadge = true;
+  bool showUspStrip = true;
+  bool uspMarqueeEnabled = true;
+  List<String> uspPointsList = [
+    '⭐ {plans} پیکجز (بغیر ایڈوانس سہولت)',
+    '🛡️ قسط کے بعد {grace} دن اضافی MDM لاک مہلت',
+    '⚡ موقع پر فوری منظوری و ڈلیوری',
+  ];
+  String defaultPlanSortOrder = 'DEFAULT';
+  late final TextEditingController condChequeZeroAdvCtrl;
+  late final TextEditingController condChequeWithAdvCtrl;
+  late final TextEditingController condStampZeroAdvCtrl;
+  late final TextEditingController condStampWithAdvCtrl;
   List<String> mobileGroupingMatchKeys = ['itemName', 'salePrice', 'specs', 'condition'];
   List<String> generalGroupingMatchKeys = ['itemName', 'salePrice', 'specs', 'condition'];
   bool cashSaleEnabled = true;
@@ -287,6 +299,17 @@ class PosRemoteController extends ChangeNotifier {
     showSoldItems = cfg['showSoldItems'] != false;
     showOnOrderItems = cfg['showOnOrderItems'] != false;
     showCategoryBadge = cfg['showCategoryBadge'] != false;
+    showUspStrip = cfg['showUspStrip'] != false;
+    uspMarqueeEnabled = cfg['uspMarqueeEnabled'] != false;
+    if (cfg['uspPointsList'] is List && (cfg['uspPointsList'] as List).isNotEmpty) {
+      uspPointsList = (cfg['uspPointsList'] as List).map((e) => e.toString()).toList();
+    }
+    final rawSort = (cfg['defaultPlanSortOrder']?.toString() ?? 'DEFAULT').toUpperCase();
+    defaultPlanSortOrder = ['DEFAULT', 'LOW_MONTHLY', 'SHORTEST_DURATION', 'LOWEST_TOTAL'].contains(rawSort) ? rawSort : 'DEFAULT';
+    condChequeZeroAdvCtrl = TextEditingController(text: cfg['condChequeZeroAdv']?.toString() ?? '');
+    condChequeWithAdvCtrl = TextEditingController(text: cfg['condChequeWithAdv']?.toString() ?? '');
+    condStampZeroAdvCtrl = TextEditingController(text: cfg['condStampZeroAdv']?.toString() ?? '');
+    condStampWithAdvCtrl = TextEditingController(text: cfg['condStampWithAdv']?.toString() ?? '');
     final rawMobGrouping =
         cfg['mobileGroupingMatchKeys'] ?? cfg['groupingMatchKeys'];
     mobileGroupingMatchKeys = rawMobGrouping is List
@@ -414,6 +437,12 @@ class PosRemoteController extends ChangeNotifier {
   void setShowSoldItems(bool v) { showSoldItems = v; notifyListeners(); }
   void setShowOnOrderItems(bool v) { showOnOrderItems = v; notifyListeners(); }
   void setShowCategoryBadge(bool v) { showCategoryBadge = v; notifyListeners(); }
+  void setShowUspStrip(bool v) { showUspStrip = v; notifyListeners(); }
+  void setUspMarqueeEnabled(bool v) { uspMarqueeEnabled = v; notifyListeners(); }
+  void setDefaultPlanSortOrder(String v) { defaultPlanSortOrder = v; notifyListeners(); }
+  void addUspPoint(String text) { final c = text.trim(); if (c.isNotEmpty) { uspPointsList.add(c); notifyListeners(); } }
+  void editUspPoint(int idx, String text) { final c = text.trim(); if (c.isNotEmpty && idx >= 0 && idx < uspPointsList.length) { uspPointsList[idx] = c; notifyListeners(); } }
+  void removeUspPoint(int idx) { if (idx >= 0 && idx < uspPointsList.length) { uspPointsList.removeAt(idx); notifyListeners(); } }
   Future<void> saveAllSettings() async {
     if (mobDurations.isEmpty || genDurations.isEmpty || custDurations.isEmpty) {
       isStatusError = true;
@@ -522,6 +551,14 @@ class PosRemoteController extends ChangeNotifier {
       'showSoldItems': showSoldItems,
       'showOnOrderItems': showOnOrderItems,
       'showCategoryBadge': showCategoryBadge,
+      'showUspStrip': showUspStrip,
+      'uspMarqueeEnabled': uspMarqueeEnabled,
+      'uspPointsList': uspPointsList,
+      'defaultPlanSortOrder': defaultPlanSortOrder,
+      'condChequeZeroAdv': condChequeZeroAdvCtrl.text.trim(),
+      'condChequeWithAdv': condChequeWithAdvCtrl.text.trim(),
+      'condStampZeroAdv': condStampZeroAdvCtrl.text.trim(),
+      'condStampWithAdv': condStampWithAdvCtrl.text.trim(),
       'mobileGroupingMatchKeys': mobileGroupingMatchKeys,
       'generalGroupingMatchKeys': generalGroupingMatchKeys,
       'cashSaleEnabled': cashSaleEnabled,
@@ -553,7 +590,7 @@ class PosRemoteController extends ChangeNotifier {
       custDueDayCtrl, custGraceDaysCtrl, custFeeCtrl, custRoundCtrl,
       custMdmFeeCtrl, custMdmGraceDaysCtrl, custOpenBoxValCtrl, custMaxRiskCtrl, custAdminPinCtrl,
       geofenceRadiusCtrl, shopLatCtrl, shopLngCtrl, shopNameCtrl,
-      shopSubtitleCtrl, tickerTextCtrl, cashMarkupValCtrl,
+      shopSubtitleCtrl, tickerTextCtrl, cashMarkupValCtrl, condChequeZeroAdvCtrl, condChequeWithAdvCtrl, condStampZeroAdvCtrl, condStampWithAdvCtrl,
       cashMinFloorValCtrl, cashMaxCeilingValCtrl,
     ]) {
       c.dispose();
