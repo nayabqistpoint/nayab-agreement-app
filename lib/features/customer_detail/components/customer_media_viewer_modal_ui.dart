@@ -1,6 +1,7 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/image_rotation_service.dart';
+import '../../../core/widgets/portable_image_ui.dart';
 
 class CustomerMediaViewerModalUi extends StatefulWidget {
   final String title;
@@ -31,31 +32,6 @@ class CustomerMediaViewerModalUi extends StatefulWidget {
 
 class _CustomerMediaViewerModalUiState
     extends State<CustomerMediaViewerModalUi> {
-  int _quarterTurns = 0;
-
-  Widget _buildImage() {
-    if (widget.imagePath.startsWith('data:image')) {
-      try {
-        final commaIdx = widget.imagePath.indexOf(',');
-        final bytes = base64Decode(widget.imagePath.substring(commaIdx + 1));
-        return Image.memory(bytes, fit: BoxFit.contain);
-      } catch (_) {
-        return const Text(
-          'تصویر پڑھنے میں مسئلہ پیش آیا',
-          style: TextStyle(color: Colors.white70, fontSize: 14),
-        );
-      }
-    }
-    return Image.network(
-      widget.imagePath,
-      fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => const Text(
-        'تصویر فائل دستیاب نہیں ہے',
-        style: TextStyle(color: Colors.white70, fontSize: 14),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -70,9 +46,12 @@ class _CustomerMediaViewerModalUiState
               child: InteractiveViewer(
                 minScale: 0.8,
                 maxScale: 4.0,
-                child: RotatedBox(
-                  quarterTurns: _quarterTurns,
-                  child: _buildImage(),
+                child: PortableImageUi(
+                  pathOrUrl: widget.imagePath,
+                  fit: BoxFit.contain,
+                  fallbackIcon: Icons.broken_image_outlined,
+                  fallbackIconSize: 64,
+                  fallbackColor: Colors.white70,
                 ),
               ),
             ),
@@ -92,11 +71,12 @@ class _CustomerMediaViewerModalUiState
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.rotate_90_degrees_cw_rounded,
-                        color: AppColors.goldHighlight),
+                    icon: const Icon(
+                      Icons.rotate_90_degrees_cw_rounded,
+                      color: AppColors.goldHighlight,
+                    ),
                     tooltip: 'تصویر 90 ڈگری گھمائیں',
-                    onPressed: () =>
-                        setState(() => _quarterTurns = (_quarterTurns + 1) % 4),
+                    onPressed: () => ImageRotationService.rotateAndAutoSave(widget.imagePath),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, color: Colors.white),

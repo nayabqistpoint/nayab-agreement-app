@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'core/constants/app_colors.dart';
 import 'core/database/hive_box_manager.dart';
+import 'core/services/order_alert_notification_service.dart';
 import 'core/services/tags_bank_service.dart';
 import 'features/agreement_counter/agreement_counter_page.dart';
 import 'firebase_options.dart';
@@ -14,6 +15,7 @@ void main() async {
   );
   await HiveBoxManager.initialize();
   await TagsBankService.seedDefaultTagsIfEmpty();
+  await OrderAlertNotificationService.initialize();
   MasterSyncHub.startWatcher();
   runApp(const NayabAgreementApp());
 }
@@ -24,6 +26,7 @@ class NayabAgreementApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: OrderAlertNotificationService.navigatorKey,
       title: 'نایاب ایگریمنٹ جنریٹر',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(

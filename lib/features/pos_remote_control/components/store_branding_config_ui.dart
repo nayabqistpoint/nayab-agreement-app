@@ -8,18 +8,21 @@ import '../../../core/database/hive_box_manager.dart';
 import '../../../core/widgets/portable_image_ui.dart';
 import '../pos_remote_controller.dart';
 import '../services/pos_remote_config_service.dart';
+
 class StoreBrandingConfigUi extends StatefulWidget {
   final PosRemoteController controller;
   const StoreBrandingConfigUi({super.key, required this.controller});
   @override
   State<StoreBrandingConfigUi> createState() => _StoreBrandingConfigUiState();
 }
+
 class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
   bool _isGroupingExpanded = false;
   bool _isUspCardExpanded = false;
   bool _isCardRibbonExpanded = false;
   bool _isConditionsExpanded = false;
   int _groupingCategoryTab = 0;
+
   Future<void> _pickImage(
     ImageSource source,
     ValueChanged<String> onPicked,
@@ -41,6 +44,7 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
       }
     } catch (_) {}
   }
+
   Widget _imagePickerCard({
     required String title,
     required String subtitle,
@@ -164,6 +168,7 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
       ),
     );
   }
+
   Widget _buildRuleSelectorRow({
     required String label,
     required String currentType,
@@ -228,6 +233,7 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
       ],
     );
   }
+
   Widget _buildCashSaleControlCard() {
     final c = widget.controller;
     return Container(
@@ -388,6 +394,7 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
       ),
     );
   }
+
   String _buildLiveSummary(FieldDefList allOptions, List<String> activeKeys) {
     final labelMap = {
       for (final o in allOptions) o['key']!: o['urduLabel']!.split(' (').first,
@@ -401,6 +408,7 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
     }
     return activeLabels.isEmpty ? 'صرف کیٹگری' : activeLabels.join(' + ');
   }
+
   Widget _buildCategoryTabBtn(int idx, String label, IconData icon) {
     final isSel = _groupingCategoryTab == idx;
     return Expanded(
@@ -445,6 +453,7 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
       ),
     );
   }
+
   Future<void> _onToggleAndAutoSync({
     required bool isMobile,
     required String key,
@@ -462,6 +471,7 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
           List<String>.from(widget.controller.generalGroupingMatchKeys),
     });
   }
+
   Widget _buildCollapsibleGroupingCard() {
     return ValueListenableBuilder(
       valueListenable: HiveBoxManager.listenToBox(BoxNames.appConfigBox),
@@ -659,6 +669,7 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
       },
     );
   }
+
   void _showTagEditorDialog(
     BuildContext context, {
     required String title,
@@ -672,18 +683,23 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          title: Text(title,
+              style:
+                  const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(helperNote, style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+              Text(helperNote,
+                  style: const TextStyle(
+                      fontSize: 11.5, color: AppColors.textMuted)),
               const SizedBox(height: 8),
               TextField(
                 controller: ctrl,
                 autofocus: true,
                 textAlign: TextAlign.right,
-                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                    fontSize: 14.5, fontWeight: FontWeight.bold),
                 decoration: const InputDecoration(
                   labelText: 'عبارت لکھیں یا ترمیم کریں',
                   border: OutlineInputBorder(),
@@ -692,13 +708,17 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('منسوخ')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('منسوخ')),
             ElevatedButton(
               onPressed: () {
                 onSave(ctrl.text);
                 Navigator.pop(ctx);
               },
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryEmerald, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryEmerald,
+                  foregroundColor: Colors.white),
               child: const Text('محفوظ کریں'),
             ),
           ],
@@ -719,21 +739,30 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
-            onTap: () => setState(() => _isUspCardExpanded = !_isUspCardExpanded),
+            onTap: () =>
+                setState(() => _isUspCardExpanded = !_isUspCardExpanded),
             borderRadius: BorderRadius.circular(10),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
               child: Row(
                 children: [
-                  const Icon(Icons.stars_rounded, color: AppColors.primaryEmerald, size: 20),
+                  const Icon(Icons.stars_rounded,
+                      color: AppColors.primaryEmerald, size: 20),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
                       '⭐ اوپری USP / ہائپ پوائنٹس پٹی (${c.uspPointsList.length} پوائنٹس)',
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: AppColors.textDark),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13.5,
+                          color: AppColors.textDark),
                     ),
                   ),
-                  Icon(_isUspCardExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: AppColors.primaryEmerald),
+                  Icon(
+                      _isUspCardExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: AppColors.primaryEmerald),
                 ],
               ),
             ),
@@ -751,7 +780,9 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
                         child: SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           dense: true,
-                          title: const Text('پٹی دکھائیں', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          title: const Text('پٹی دکھائیں',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 13)),
                           value: c.showUspStrip,
                           activeTrackColor: AppColors.primaryEmerald,
                           onChanged: c.setShowUspStrip,
@@ -761,12 +792,18 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
                         onPressed: () => _showTagEditorDialog(
                           context,
                           title: 'نیا USP پوائنٹ شامل کریں',
-                          helperNote: 'ٹیگز: {plans} = کل پیکجز، {grace} = مہلت کے دن',
+                          helperNote:
+                              'ٹیگز: {plans} = کل پیکجز، {grace} = مہلت کے دن',
                           onSave: c.addUspPoint,
                         ),
                         icon: const Icon(Icons.add, size: 16),
-                        label: const Text('نیا پوائنٹ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryEmerald, foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+                        label: const Text('نیا پوائنٹ',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w900)),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryEmerald,
+                            foregroundColor: Colors.white,
+                            visualDensity: VisualDensity.compact),
                       ),
                     ],
                   ),
@@ -774,37 +811,52 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
-                      title: const Text('خودکار چلتی پٹی (Marquee)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      title: const Text('خودکار چلتی پٹی (Marquee)',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 13)),
                       value: c.uspMarqueeEnabled,
                       activeTrackColor: AppColors.primaryEmerald,
                       onChanged: c.setUspMarqueeEnabled,
                     ),
-                    ...List.generate(c.uspPointsList.length, (i) => Container(
-                      margin: const EdgeInsets.only(bottom: 5),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: AppColors.warmTintEmerald, borderRadius: BorderRadius.circular(8)),
-                      child: Row(
-                        children: [
-                          Expanded(child: Text(c.uspPointsList[i], style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800))),
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined, size: 17, color: AppColors.primaryEmerald),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => _showTagEditorDialog(
-                              context,
-                              title: 'ہائپ پوائنٹ ترمیم کریں',
-                              helperNote: 'ٹیگز: {plans} = کل پیکجز، {grace} = مہلت کے دن',
-                              initialText: c.uspPointsList[i],
-                              onSave: (v) => c.editUspPoint(i, v),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline, size: 17, color: AppColors.errorRed),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => c.removeUspPoint(i),
-                          ),
-                        ],
-                      ),
-                    )),
+                    ...List.generate(
+                        c.uspPointsList.length,
+                        (i) => Container(
+                              margin: const EdgeInsets.only(bottom: 5),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                  color: AppColors.warmTintEmerald,
+                                  borderRadius: BorderRadius.circular(8)),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                      child: Text(c.uspPointsList[i],
+                                          style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w800))),
+                                  IconButton(
+                                    icon: const Icon(Icons.edit_outlined,
+                                        size: 17,
+                                        color: AppColors.primaryEmerald),
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () => _showTagEditorDialog(
+                                      context,
+                                      title: 'ہائپ پوائنٹ ترمیم کریں',
+                                      helperNote:
+                                          'ٹیگز: {plans} = کل پیکجز، {grace} = مہلت کے دن',
+                                      initialText: c.uspPointsList[i],
+                                      onSave: (v) => c.editUspPoint(i, v),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline,
+                                        size: 17, color: AppColors.errorRed),
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () => c.removeUspPoint(i),
+                                  ),
+                                ],
+                              ),
+                            )),
                   ],
                 ],
               ),
@@ -827,21 +879,30 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
-            onTap: () => setState(() => _isCardRibbonExpanded = !_isCardRibbonExpanded),
+            onTap: () => setState(
+                () => _isCardRibbonExpanded = !_isCardRibbonExpanded),
             borderRadius: BorderRadius.circular(10),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
               child: Row(
                 children: [
-                  const Icon(Icons.view_carousel_outlined, color: AppColors.primaryEmerald, size: 20),
+                  const Icon(Icons.view_carousel_outlined,
+                      color: AppColors.primaryEmerald, size: 20),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
-                      '📱 ہر آئٹم کارڈ کے نیچے چلتی ہائپ پٹی (${c.cardMarqueeTagsList.length} ٹیگز)',
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: AppColors.textDark),
+                      '📱 کارڈ اسٹار بیج اور چلتی ہائپ پٹی (${c.cardMarqueeTagsList.length} ٹیگز)',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13.5,
+                          color: AppColors.textDark),
                     ),
                   ),
-                  Icon(_isCardRibbonExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: AppColors.primaryEmerald),
+                  Icon(
+                      _isCardRibbonExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: AppColors.primaryEmerald),
                 ],
               ),
             ),
@@ -853,13 +914,52 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('star_badge_${c.starPackageBadgeKey}'),
+                    initialValue: c.starPackageBadgeKey,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: '⭐ کارڈ کے اندر فکس اسٹار پیکج بیج (مین سبز پٹی)',
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      filled: true,
+                      fillColor: AppColors.warmTintEmerald,
+                      isDense: true,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'ZERO_ADV',
+                        child: Text('⭐ بغیر ایڈوانس ماہانہ قسط (Zero Advance)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'LOW_MONTHLY',
+                        child: Text('📉 کم ترین ماہانہ قسط (مع ایڈوانس)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'SHORT_DURATION',
+                        child: Text('⚡ مختصر مدت (کم مہینوں میں ملکیت)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'LOW_TOTAL',
+                        child: Text('💰 نقد قیمت / کم کل مالیت'),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) c.setStarPackageBadgeKey(v);
+                    },
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
                         child: SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           dense: true,
-                          title: const Text('کارڈ ربن دکھائیں', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          title: const Text('نیچے چلتی ہائپ ربن دکھائیں',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 13)),
                           value: c.showCardMarqueeRibbon,
                           activeTrackColor: AppColors.primaryEmerald,
                           onChanged: c.setShowCardMarqueeRibbon,
@@ -869,41 +969,75 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
                         onPressed: () => _showTagEditorDialog(
                           context,
                           title: 'نیا کارڈ ہائپ ٹیگ شامل کریں',
-                          helperNote: 'ٹیگز: {zeroAdv}، {minMonthly}، {minMonths}، {minTotal}',
+                          helperNote:
+                              'ٹیگز: {zeroAdv}، {minMonthly}، {minMonths}، {minTotal}',
                           onSave: c.addCardMarqueeTag,
                         ),
                         icon: const Icon(Icons.add, size: 16),
-                        label: const Text('نیا ٹیگ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryEmerald, foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+                        label: const Text('نیا ٹیگ',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w900)),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryEmerald,
+                            foregroundColor: Colors.white,
+                            visualDensity: VisualDensity.compact),
                       ),
                     ],
                   ),
-                  ...List.generate(c.cardMarqueeTagsList.length, (i) => Container(
-                    margin: const EdgeInsets.only(bottom: 5),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: AppColors.warmTintEmerald, borderRadius: BorderRadius.circular(8)),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(c.cardMarqueeTagsList[i], style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800))),
-                        IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 17, color: AppColors.primaryEmerald),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _showTagEditorDialog(
-                            context,
-                            title: 'کارڈ ہائپ ٹیگ ترمیم کریں',
-                            helperNote: 'ٹیگز: {zeroAdv}، {minMonthly}، {minMonths}، {minTotal}',
-                            initialText: c.cardMarqueeTagsList[i],
-                            onSave: (v) => c.editCardMarqueeTag(i, v),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline, size: 17, color: AppColors.errorRed),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => c.removeCardMarqueeTag(i),
-                        ),
-                      ],
-                    ),
-                  )),
+                  ...List.generate(
+                      c.cardMarqueeTagsList.length,
+                      (i) => Container(
+                            margin: const EdgeInsets.only(bottom: 5),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                                color: AppColors.warmTintEmerald,
+                                borderRadius: BorderRadius.circular(8)),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                    child: Text(c.cardMarqueeTagsList[i],
+                                        style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w800))),
+                                IconButton(
+                                  icon: Icon(
+                                    c.goldenMarqueeTagIndex == i
+                                        ? Icons.star_rounded
+                                        : Icons.star_outline_rounded,
+                                    size: 20,
+                                    color: c.goldenMarqueeTagIndex == i
+                                        ? Colors.amber.shade800
+                                        : Colors.grey,
+                                  ),
+                                  tooltip: 'گولڈن ہائی لائٹ ٹیگ بنائیں',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () =>
+                                      c.setGoldenMarqueeTagIndex(i),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.edit_outlined,
+                                      size: 17,
+                                      color: AppColors.primaryEmerald),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => _showTagEditorDialog(
+                                    context,
+                                    title: 'کارڈ ہائپ ٹیگ ترمیم کریں',
+                                    helperNote:
+                                        'ٹیگز: {zeroAdv}، {minMonthly}، {minMonths}، {minTotal}',
+                                    initialText: c.cardMarqueeTagsList[i],
+                                    onSave: (v) => c.editCardMarqueeTag(i, v),
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline,
+                                      size: 17, color: AppColors.errorRed),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => c.removeCardMarqueeTag(i),
+                                ),
+                              ],
+                            ),
+                          )),
                 ],
               ),
             ),
@@ -925,21 +1059,30 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
-            onTap: () => setState(() => _isConditionsExpanded = !_isConditionsExpanded),
+            onTap: () => setState(
+                () => _isConditionsExpanded = !_isConditionsExpanded),
             borderRadius: BorderRadius.circular(10),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
               child: Row(
                 children: [
-                  const Icon(Icons.tune_rounded, color: AppColors.primaryEmerald, size: 20),
+                  const Icon(Icons.tune_rounded,
+                      color: AppColors.primaryEmerald, size: 20),
                   const SizedBox(width: 7),
                   const Expanded(
                     child: Text(
-                      '📋 پیکجز ترتیب، 4 شرائط، چیک تصویر و سرپرست پیغام',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: AppColors.textDark),
+                      '📋 پیکجز ترتیب، 4 شرائط، چیک تصویر و PNG رسید شیئر',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13.5,
+                          color: AppColors.textDark),
                     ),
                   ),
-                  Icon(_isConditionsExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: AppColors.primaryEmerald),
+                  Icon(
+                      _isConditionsExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: AppColors.primaryEmerald),
                 ],
               ),
             ),
@@ -957,39 +1100,99 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
                     isExpanded: true,
                     decoration: InputDecoration(
                       labelText: 'POS پیکجز کی بائے ڈیفالٹ ترتیب',
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
                       filled: true,
                       fillColor: Colors.white,
                       isDense: true,
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'DEFAULT', child: Text('معیاری (کم مدت پہلے)')),
-                      DropdownMenuItem(value: 'LOW_MONTHLY', child: Text('کم قسط')),
-                      DropdownMenuItem(value: 'SHORTEST_DURATION', child: Text('کم مدت')),
-                      DropdownMenuItem(value: 'LOWEST_TOTAL', child: Text('کم کل رقم')),
+                      DropdownMenuItem(
+                          value: 'DEFAULT', child: Text('معیاری (کم مدت پہلے)')),
+                      DropdownMenuItem(
+                          value: 'LOW_MONTHLY', child: Text('کم قسط')),
+                      DropdownMenuItem(
+                          value: 'SHORTEST_DURATION', child: Text('کم مدت')),
+                      DropdownMenuItem(
+                          value: 'LOWEST_TOTAL', child: Text('کم کل رقم')),
                     ],
-                    onChanged: (v) { if (v != null) c.setDefaultPlanSortOrder(v); },
+                    onChanged: (v) {
+                      if (v != null) c.setDefaultPlanSortOrder(v);
+                    },
                   ),
                   const SizedBox(height: 6),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    title: const Text('🏦 بینک چیک کی فرنٹ اور بیک تصویر لازمی رکھیں*', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    title: const Text(
+                        '🧾 رسید مکمل ہونے پر ڈیجیٹل PNG امیج کارڈ واٹس ایپ شیئر آن رکھیں',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13)),
+                    value: c.enableWhatsappReceiptShare,
+                    activeTrackColor: AppColors.primaryEmerald,
+                    onChanged: c.setEnableWhatsappReceiptShare,
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                        '🏦 بینک چیک کی فرنٹ اور بیک تصویر لازمی رکھیں*',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13)),
                     value: c.requireChequePhotos,
                     activeTrackColor: AppColors.primaryEmerald,
                     onChanged: c.setRequireChequePhotos,
                   ),
                   const Divider(height: 12),
-                  const Text('4 بنیادی پیکجز کی قابلِ ترمیم یک سطری شرائط:', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                  const Text('4 بنیادی پیکجز کی قابلِ ترمیم یک سطری شرائط:',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                   const SizedBox(height: 6),
-                  TextField(controller: c.condChequeWithAdvCtrl, maxLines: 2, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold), decoration: InputDecoration(isDense: true, labelText: '1. بینک چیک + ایڈوانس شرط', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)))),
+                  TextField(
+                      controller: c.condChequeWithAdvCtrl,
+                      maxLines: 2,
+                      style: const TextStyle(
+                          fontSize: 13.5, fontWeight: FontWeight.bold),
+                      decoration: InputDecoration(
+                          isDense: true,
+                          labelText: '1. بینک چیک + ایڈوانس شرط',
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)))),
                   const SizedBox(height: 6),
-                  TextField(controller: c.condChequeZeroAdvCtrl, maxLines: 2, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold), decoration: InputDecoration(isDense: true, labelText: '2. بینک چیک + بغیر ایڈوانس شرط', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)))),
+                  TextField(
+                      controller: c.condChequeZeroAdvCtrl,
+                      maxLines: 2,
+                      style: const TextStyle(
+                          fontSize: 13.5, fontWeight: FontWeight.bold),
+                      decoration: InputDecoration(
+                          isDense: true,
+                          labelText: '2. بینک چیک + بغیر ایڈوانس شرط',
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)))),
                   const SizedBox(height: 6),
-                  TextField(controller: c.condStampWithAdvCtrl, maxLines: 2, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold), decoration: InputDecoration(isDense: true, labelText: '3. اسٹام پرنوٹ + ایڈوانس شرط', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)))),
+                  TextField(
+                      controller: c.condStampWithAdvCtrl,
+                      maxLines: 2,
+                      style: const TextStyle(
+                          fontSize: 13.5, fontWeight: FontWeight.bold),
+                      decoration: InputDecoration(
+                          isDense: true,
+                          labelText: '3. اسٹام پرنوٹ + ایڈوانس شرط',
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)))),
                   const SizedBox(height: 6),
-                  TextField(controller: c.condStampZeroAdvCtrl, maxLines: 2, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold), decoration: InputDecoration(isDense: true, labelText: '4. اسٹام پرنوٹ + بغیر ایڈوانس شرط', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)))),
+                  TextField(
+                      controller: c.condStampZeroAdvCtrl,
+                      maxLines: 2,
+                      style: const TextStyle(
+                          fontSize: 13.5, fontWeight: FontWeight.bold),
+                      decoration: InputDecoration(
+                          isDense: true,
+                          labelText: '4. اسٹام پرنوٹ + بغیر ایڈوانس شرط',
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)))),
                 ],
               ),
             ),
@@ -998,6 +1201,7 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
@@ -1005,198 +1209,198 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
       type: MaterialType.transparency,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF94A3B8)),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF94A3B8)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'دکان کا نام و عنوان (POS ایپ بار):',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: controller.shopNameCtrl,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14.5),
+                  decoration: InputDecoration(
+                    labelText: 'دکان کا مرکزی نام',
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: controller.shopSubtitleCtrl,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14),
+                  decoration: InputDecoration(
+                    labelText: 'ذیلی عنوان / شہر',
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'دکان کا نام و عنوان (POS ایپ بار):',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: controller.shopNameCtrl,
-                textAlign: TextAlign.right,
-                style:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
-                decoration: InputDecoration(
-                  labelText: 'دکان کا مرکزی نام',
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  isDense: true,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: controller.shopSubtitleCtrl,
-                textAlign: TextAlign.right,
-                style:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                decoration: InputDecoration(
-                  labelText: 'ذیلی عنوان / شہر',
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  isDense: true,
-                ),
-              ),
-            ],
+          const SizedBox(height: 8),
+          _imagePickerCard(
+            title: 'دکان کا لوگو (Shop Logo)',
+            subtitle: 'POS ایپ بار کے دائیں کونے میں ظاہر ہوگا',
+            currentUrl: controller.shopLogoUrl,
+            isVisible: controller.showShopLogo,
+            onToggleVisible: controller.setShowShopLogo,
+            onUrlChanged: controller.setShopLogoUrl,
+            onClear: () => controller.setShopLogoUrl(''),
+            fallbackIcon: Icons.storefront_rounded,
+            isPassport: false,
           ),
-        ),
-        const SizedBox(height: 8),
-        _imagePickerCard(
-          title: 'دکان کا لوگو (Shop Logo)',
-          subtitle: 'POS ایپ بار کے دائیں کونے میں ظاہر ہوگا',
-          currentUrl: controller.shopLogoUrl,
-          isVisible: controller.showShopLogo,
-          onToggleVisible: controller.setShowShopLogo,
-          onUrlChanged: controller.setShopLogoUrl,
-          onClear: () => controller.setShopLogoUrl(''),
-          fallbackIcon: Icons.storefront_rounded,
-          isPassport: false,
-        ),
-        const SizedBox(height: 8),
-        _imagePickerCard(
-          title: 'مالک کی پاسپورٹ سائز تصویر (Owner Photo)',
-          subtitle: 'POS ایپ بار میں آپ کی شناختی تصویر کے طور پر نظر آئے گی',
-          currentUrl: controller.ownerPhotoUrl,
-          isVisible: controller.showOwnerPhoto,
-          onToggleVisible: controller.setShowOwnerPhoto,
-          onUrlChanged: controller.setOwnerPhotoUrl,
-          onClear: () => controller.setOwnerPhotoUrl(''),
-          fallbackIcon: Icons.person_rounded,
-          isPassport: true,
-        ),
-        const SizedBox(height: 8),
-        _buildCashSaleControlCard(),
-        const SizedBox(height: 8),
-        _buildCollapsibleGroupingCard(),
-        const SizedBox(height: 8),
-        _buildCollapsibleUspStripCard(),
-        const SizedBox(height: 8),
-        _buildCollapsibleCardRibbonControl(),
-        const SizedBox(height: 8),
-        _buildCollapsibleConditionsAndSortCard(),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFFBEB),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.amber.shade700, width: 1.1),
+          const SizedBox(height: 8),
+          _imagePickerCard(
+            title: 'مالک کی پاسپورٹ سائز تصویر (Owner Photo)',
+            subtitle: 'POS ایپ بار میں آپ کی شناختی تصویر کے طور پر نظر آئے گی',
+            currentUrl: controller.ownerPhotoUrl,
+            isVisible: controller.showOwnerPhoto,
+            onToggleVisible: controller.setShowOwnerPhoto,
+            onUrlChanged: controller.setOwnerPhotoUrl,
+            onClear: () => controller.setOwnerPhotoUrl(''),
+            fallbackIcon: Icons.person_rounded,
+            isPassport: true,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text(
-                  'لائیو چلنے والی نیوز ٹِکر پٹی (Ticker Bar) آن رکھیں',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+          const SizedBox(height: 8),
+          _buildCashSaleControlCard(),
+          const SizedBox(height: 8),
+          _buildCollapsibleGroupingCard(),
+          const SizedBox(height: 8),
+          _buildCollapsibleUspStripCard(),
+          const SizedBox(height: 8),
+          _buildCollapsibleCardRibbonControl(),
+          const SizedBox(height: 8),
+          _buildCollapsibleConditionsAndSortCard(),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFBEB),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.amber.shade700, width: 1.1),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text(
+                    'لائیو چلنے والی نیوز ٹِکر پٹی (Ticker Bar) آن رکھیں',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                  ),
+                  value: controller.tickerEnabled,
+                  activeTrackColor: AppColors.primaryEmerald,
+                  onChanged: controller.setTickerEnabled,
                 ),
-                value: controller.tickerEnabled,
-                activeTrackColor: AppColors.primaryEmerald,
-                onChanged: controller.setTickerEnabled,
-              ),
-              TextField(
-                controller: controller.tickerTextCtrl,
-                textAlign: TextAlign.right,
-                maxLines: 2,
-                style:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                decoration: InputDecoration(
-                  isDense: true,
-                  labelText: 'ٹِکر پٹی پر چلنے والا پیغام / اشتہار',
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  filled: true,
-                  fillColor: Colors.white,
+                TextField(
+                  controller: controller.tickerTextCtrl,
+                  textAlign: TextAlign.right,
+                  maxLines: 2,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 13.5),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: 'ٹِکر پٹی پر چلنے والا پیغام / اشتہار',
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF94A3B8)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF94A3B8)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'POS مارکیٹ لسٹ میں آئٹمز کی نمائش کا کنٹرول:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
+                  title: const Text(
+                    '🏷️ کارڈز پر کیٹگری بیج (موبائل / جنرل) دکھائیں',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  value: controller.showCategoryBadge,
+                  activeTrackColor: AppColors.primaryEmerald,
+                  onChanged: controller.setShowCategoryBadge,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
+                  title: const Text(
+                    '📦 آرڈر پر دستیاب (On-Order) آئٹمز دکھائیں',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  value: controller.showOnOrderItems,
+                  activeTrackColor: AppColors.primaryEmerald,
+                  onChanged: controller.setShowOnOrderItems,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
+                  title: const Text(
+                    '🔒 بُک شدہ (Reserved) آئٹمز مع منتخب پیکج دکھائیں',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  value: controller.showReservedItems,
+                  activeTrackColor: AppColors.primaryEmerald,
+                  onChanged: controller.setShowReservedItems,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
+                  title: const Text(
+                    '✅ فروخت شدہ (Sold) آئٹمز مع فروخت شدہ پیکج دکھائیں',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  value: controller.showSoldItems,
+                  activeTrackColor: AppColors.primaryEmerald,
+                  onChanged: controller.setShowSoldItems,
+                ),
+              ],
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'POS مارکیٹ لسٹ میں آئٹمز کی نمائش کا کنٹرول:',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                visualDensity: VisualDensity.compact,
-                title: const Text(
-                  '🏷️ کارڈز پر کیٹگری بیج (موبائل / جنرل) دکھائیں',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                value: controller.showCategoryBadge,
-                activeTrackColor: AppColors.primaryEmerald,
-                onChanged: controller.setShowCategoryBadge,
-              ),
-              
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                visualDensity: VisualDensity.compact,
-                title: const Text(
-                  '📦 آرڈر پر دستیاب (On-Order) آئٹمز دکھائیں',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                value: controller.showOnOrderItems,
-                activeTrackColor: AppColors.primaryEmerald,
-                onChanged: controller.setShowOnOrderItems,
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                visualDensity: VisualDensity.compact,
-                title: const Text(
-                  '🔒 بُک شدہ (Reserved) آئٹمز مع منتخب پیکج دکھائیں',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                value: controller.showReservedItems,
-                activeTrackColor: AppColors.primaryEmerald,
-                onChanged: controller.setShowReservedItems,
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                visualDensity: VisualDensity.compact,
-                title: const Text(
-                  '✅ فروخت شدہ (Sold) آئٹمز مع فروخت شدہ پیکج دکھائیں',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                value: controller.showSoldItems,
-                activeTrackColor: AppColors.primaryEmerald,
-                onChanged: controller.setShowSoldItems,
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
       ),
     );
   }

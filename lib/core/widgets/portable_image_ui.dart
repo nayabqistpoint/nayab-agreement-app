@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import '../constants/box_names.dart';
+import '../database/hive_box_manager.dart';
+import '../services/image_rotation_service.dart';
 
 class PortableImageUi extends StatelessWidget {
   final String? pathOrUrl;
@@ -32,6 +35,17 @@ class PortableImageUi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: HiveBoxManager.listenToBox(BoxNames.syncStatusBox),
+      builder: (context, _, _) {
+        final turns = ImageRotationService.getTurns(pathOrUrl);
+        final img = _buildInnerImage(context);
+        return turns == 0 ? img : RotatedBox(quarterTurns: turns, child: img);
+      },
+    );
+  }
+
+  Widget _buildInnerImage(BuildContext context) {
     final clean = pathOrUrl?.trim() ?? '';
     if (clean.isEmpty || clean == 'null') return _fallback();
 
