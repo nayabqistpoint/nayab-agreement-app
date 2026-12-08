@@ -108,6 +108,8 @@ class PosRemoteController extends ChangeNotifier {
   ];
 
   bool requireChequePhotos = false;
+  bool enableWhatsappReceiptShare = true;
+  String starPackageBadgeKey = 'ZERO_ADV';
   String defaultPlanSortOrder = 'DEFAULT';
 
   final TextEditingController guardianWhatsappTemplateCtrl =
@@ -376,6 +378,8 @@ class PosRemoteController extends ChangeNotifier {
     }
 
     requireChequePhotos = cfg['requireChequePhotos'] == true;
+    enableWhatsappReceiptShare = cfg['enableWhatsappReceiptShare'] != false;
+    starPackageBadgeKey = (cfg['starPackageBadgeKey']?.toString().trim().isNotEmpty == true) ? cfg['starPackageBadgeKey'].toString().trim() : 'ZERO_ADV';
     final rawSort =
         (cfg['defaultPlanSortOrder']?.toString() ?? 'DEFAULT').toUpperCase();
     defaultPlanSortOrder = [
@@ -640,6 +644,8 @@ class PosRemoteController extends ChangeNotifier {
   }
 
   void setRequireChequePhotos(bool v) { requireChequePhotos = v; notifyListeners(); }
+  void setEnableWhatsappReceiptShare(bool v) { enableWhatsappReceiptShare = v; notifyListeners(); }
+  void setStarPackageBadgeKey(String v) { starPackageBadgeKey = v; notifyListeners(); }
   void setDefaultPlanSortOrder(String v) { defaultPlanSortOrder = v; notifyListeners(); }
 
   Future<void> saveAllSettings() async {
@@ -760,6 +766,8 @@ class PosRemoteController extends ChangeNotifier {
       'showCardMarqueeRibbon': showCardMarqueeRibbon,
       'cardMarqueeTagsList': cardMarqueeTagsList,
       'requireChequePhotos': requireChequePhotos,
+      'enableWhatsappReceiptShare': enableWhatsappReceiptShare,
+      'starPackageBadgeKey': starPackageBadgeKey,
       'defaultPlanSortOrder': defaultPlanSortOrder,
       'guardianWhatsappTemplate': guardianWhatsappTemplateCtrl.text.trim(),
       'condChequeZeroAdv': condChequeZeroAdvCtrl.text.trim(),

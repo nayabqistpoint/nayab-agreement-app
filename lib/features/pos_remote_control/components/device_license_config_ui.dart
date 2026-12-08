@@ -263,6 +263,17 @@ class DeviceLicenseConfigUi extends StatelessWidget {
       ),
     );
   }
+  String _formatLastSeen(String? iso) {
+    if (iso == null || iso.trim().isEmpty) return 'آف لائن';
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return 'آف لائن';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes <= 4) return '🟢 لائیو آن لائن (ابھی)';
+    if (diff.inMinutes < 60) return '🟡 ${diff.inMinutes} منٹ پہلے آن لائن';
+    if (diff.inHours < 24) return '⚪ ${diff.inHours} گھنٹے پہلے';
+    return '⚪ ${diff.inDays} دن پہلے';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -410,8 +421,7 @@ class DeviceLicenseConfigUi extends StatelessWidget {
                                           fontSize: 14.5,
                                           fontWeight: FontWeight.w900,
                                           color: AppColors.textDark)),
-                                  Text('Device ID: $id',
-                                      style: const TextStyle(
+                                  Text('Device ID: $id  •  ${_formatLastSeen(dev['lastSeenAt']?.toString())}', style: const TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.bold,
                                           color: AppColors.textMuted)),

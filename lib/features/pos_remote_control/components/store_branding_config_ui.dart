@@ -990,17 +990,6 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
                   TextField(controller: c.condStampWithAdvCtrl, maxLines: 2, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold), decoration: InputDecoration(isDense: true, labelText: '3. اسٹام پرنوٹ + ایڈوانس شرط', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)))),
                   const SizedBox(height: 6),
                   TextField(controller: c.condStampZeroAdvCtrl, maxLines: 2, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold), decoration: InputDecoration(isDense: true, labelText: '4. اسٹام پرنوٹ + بغیر ایڈوانس شرط', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)))),
-                  const Divider(height: 12),
-                  TextField(
-                    controller: c.guardianWhatsappTemplateCtrl,
-                    maxLines: 3,
-                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      labelText: 'سرپرست واٹس ایپ پیغام ({customer} اور {device})',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                  ),
                 ],
               ),
             ),

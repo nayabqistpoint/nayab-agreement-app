@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 
-class CustomerMediaViewerModalUi extends StatelessWidget {
+class CustomerMediaViewerModalUi extends StatefulWidget {
   final String title;
   final String imagePath;
 
@@ -23,11 +24,20 @@ class CustomerMediaViewerModalUi extends StatelessWidget {
     );
   }
 
+  @override
+  State<CustomerMediaViewerModalUi> createState() =>
+      _CustomerMediaViewerModalUiState();
+}
+
+class _CustomerMediaViewerModalUiState
+    extends State<CustomerMediaViewerModalUi> {
+  int _quarterTurns = 0;
+
   Widget _buildImage() {
-    if (imagePath.startsWith('data:image')) {
+    if (widget.imagePath.startsWith('data:image')) {
       try {
-        final commaIdx = imagePath.indexOf(',');
-        final bytes = base64Decode(imagePath.substring(commaIdx + 1));
+        final commaIdx = widget.imagePath.indexOf(',');
+        final bytes = base64Decode(widget.imagePath.substring(commaIdx + 1));
         return Image.memory(bytes, fit: BoxFit.contain);
       } catch (_) {
         return const Text(
@@ -37,7 +47,7 @@ class CustomerMediaViewerModalUi extends StatelessWidget {
       }
     }
     return Image.network(
-      imagePath,
+      widget.imagePath,
       fit: BoxFit.contain,
       errorBuilder: (_, _, _) => const Text(
         'تصویر فائل دستیاب نہیں ہے',
@@ -60,7 +70,10 @@ class CustomerMediaViewerModalUi extends StatelessWidget {
               child: InteractiveViewer(
                 minScale: 0.8,
                 maxScale: 4.0,
-                child: _buildImage(),
+                child: RotatedBox(
+                  quarterTurns: _quarterTurns,
+                  child: _buildImage(),
+                ),
               ),
             ),
             Container(
@@ -68,15 +81,23 @@ class CustomerMediaViewerModalUi extends StatelessWidget {
               color: Colors.black54,
               child: Row(
                 children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
-                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.rotate_90_degrees_cw_rounded,
+                        color: AppColors.goldHighlight),
+                    tooltip: 'تصویر 90 ڈگری گھمائیں',
+                    onPressed: () =>
+                        setState(() => _quarterTurns = (_quarterTurns + 1) % 4),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.close, color: Colors.white),
                     onPressed: () => Navigator.pop(context),

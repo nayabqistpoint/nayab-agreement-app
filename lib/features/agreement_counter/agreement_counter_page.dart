@@ -9,6 +9,7 @@ import '../stamp_agreement/stamp_studio_page.dart';
 import '../stock_inventory/stock_inventory_page.dart';
 import 'agreement_counter_controller.dart';
 import 'components/counter_app_bar_ui.dart';
+import 'components/daily_pos_summary_strip_ui.dart';
 import 'components/counter_bucket_badge_ui.dart';
 import 'components/counter_bundle_selector_ui.dart';
 import 'components/counter_canvas_viewer_ui.dart';
@@ -209,6 +210,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  const DailyPosSummaryStripUi(),
                   CounterPendingOrdersBarUi(
                     activeOrderId: _c.activePosOrderId,
                     currentBucketValues: _c.currentFieldValues,
