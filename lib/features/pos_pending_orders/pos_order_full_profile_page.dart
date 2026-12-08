@@ -183,6 +183,7 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
       if (_hasValidUrl(chqBack)) {
         slides.add((label: 'بینک چیک (بیک)', url: chqBack, fallbackIcon: Icons.account_balance_outlined));
       }
+      
     } else {
       slides.add((
         label: 'ضامن کی تصویر (${o['guarantorName'] ?? ''})',

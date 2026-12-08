@@ -2,8 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'services/pos_remote_config_service.dart';
+
 class PosRemoteController extends ChangeNotifier {
   int selectedZoneIndex = 0;
+
   late final TextEditingController mobAdvanceCtrl;
   late final TextEditingController mobProfitCheckCtrl;
   late final TextEditingController mobProfitNoCheckCtrl;
@@ -23,6 +25,7 @@ class PosRemoteController extends ChangeNotifier {
   bool mobAddFeeToPrincipal = false;
   List<int> mobDurations = [6, 7, 8, 9, 10, 11, 12];
   int mobMaxMonth = 15;
+
   late final TextEditingController genAdvanceCtrl;
   late final TextEditingController genProfitCheckCtrl;
   late final TextEditingController genProfitNoCheckCtrl;
@@ -45,6 +48,7 @@ class PosRemoteController extends ChangeNotifier {
   List<int> genDurations = [6, 8, 10, 12, 15, 18];
   int genMaxMonth = 24;
   FieldDefList genCustomFields = [];
+
   late final TextEditingController custAdvanceCtrl;
   late final TextEditingController custProfitCheckCtrl;
   late final TextEditingController custProfitNoCheckCtrl;
@@ -66,12 +70,14 @@ class PosRemoteController extends ChangeNotifier {
   List<int> custDurations = [6, 7, 8, 9, 10, 11, 12];
   int custMaxMonth = 18;
   List<String> customAllowedZones = ['MOBILE', 'ELECTRONICS', 'CUSTOM_ESTIMATE'];
+
   bool requireDeviceActivation = true;
   bool geofenceEnabled = false;
   bool isFetchingShopLocation = false;
   late final TextEditingController geofenceRadiusCtrl;
   late final TextEditingController shopLatCtrl;
   late final TextEditingController shopLngCtrl;
+
   late final TextEditingController shopNameCtrl;
   late final TextEditingController shopSubtitleCtrl;
   late final TextEditingController tickerTextCtrl;
@@ -84,6 +90,7 @@ class PosRemoteController extends ChangeNotifier {
   bool showSoldItems = true;
   bool showOnOrderItems = true;
   bool showCategoryBadge = true;
+
   bool showUspStrip = true;
   bool uspMarqueeEnabled = true;
   List<String> uspPointsList = [
@@ -91,13 +98,50 @@ class PosRemoteController extends ChangeNotifier {
     '🛡️ قسط کے بعد {grace} دن اضافی MDM لاک مہلت',
     '⚡ موقع پر فوری منظوری و ڈلیوری',
   ];
+
+  bool showCardMarqueeRibbon = true;
+  List<String> cardMarqueeTagsList = [
+    '⭐ بغیر ایڈوانس: Rs. {zeroAdv} /ماہ',
+    '📉 کم ترین قسط: Rs. {minMonthly} /ماہ',
+    '⚡ مختصر مدت: صرف {minMonths} ماہ',
+    '💰 کم کل مالیت: Rs. {minTotal}',
+  ];
+
+  bool requireChequePhotos = false;
   String defaultPlanSortOrder = 'DEFAULT';
-  late final TextEditingController condChequeZeroAdvCtrl;
-  late final TextEditingController condChequeWithAdvCtrl;
-  late final TextEditingController condStampZeroAdvCtrl;
-  late final TextEditingController condStampWithAdvCtrl;
-  List<String> mobileGroupingMatchKeys = ['itemName', 'salePrice', 'specs', 'condition'];
-  List<String> generalGroupingMatchKeys = ['itemName', 'salePrice', 'specs', 'condition'];
+
+  final TextEditingController guardianWhatsappTemplateCtrl =
+      TextEditingController(
+    text:
+        'السلام علیکم! نایاب قسط پوائنٹ سے اطلاع دی جاتی ہے کہ {customer} نے ہمارے شوروم سے {device} اقساط پر خریدنے کی درخواست دی ہے اور آپ کا نمبر بطور سرپرست درج کروایا ہے۔ شکریہ!',
+  );
+  final TextEditingController condChequeZeroAdvCtrl = TextEditingController(
+    text: 'لازمی شرط: ذاتی بینک چیک + تازہ سیلری سلپ + موبائل پر MDM لاک',
+  );
+  final TextEditingController condChequeWithAdvCtrl = TextEditingController(
+    text: 'لازمی شرط: ذاتی بینک چیک + قانونی اسٹام + موبائل پر MDM لاک',
+  );
+  final TextEditingController condStampZeroAdvCtrl = TextEditingController(
+    text:
+        'لازمی شرط: مستند شخصی ضامن + خریدار و ضامن دونوں کے موبائل پر MDM لاک',
+  );
+  final TextEditingController condStampWithAdvCtrl = TextEditingController(
+    text: 'لازمی شرط: مستند شخصی ضامن + قانونی ای-اسٹام پرنوٹ + موبائل پر MDM لاک',
+  );
+
+  List<String> mobileGroupingMatchKeys = [
+    'itemName',
+    'salePrice',
+    'specs',
+    'condition',
+  ];
+  List<String> generalGroupingMatchKeys = [
+    'itemName',
+    'salePrice',
+    'specs',
+    'condition',
+  ];
+
   bool cashSaleEnabled = true;
   String cashMarkupType = 'NONE';
   late final TextEditingController cashMarkupValCtrl;
@@ -106,18 +150,23 @@ class PosRemoteController extends ChangeNotifier {
   late final TextEditingController cashMinFloorValCtrl;
   String cashMaxCeilingType = 'NONE';
   late final TextEditingController cashMaxCeilingValCtrl;
+
   String? statusMessage;
   bool isStatusError = false;
+
   PosRemoteController() {
     _loadFromStorage();
   }
+
   static String _fmtNum(dynamic raw) {
     return ((raw as num?)?.toDouble() ?? 0)
         .toString()
         .replaceAll(RegExp(r'\.0$'), '');
   }
+
   void _loadFromStorage() {
     final cfg = PosRemoteConfigService.getFullConfig();
+
     mobAdvanceCtrl = TextEditingController(
         text: ((cfg['advancePercentage'] as num?)?.toDouble() ?? 0.8).toString());
     mobProfitCheckCtrl = TextEditingController(
@@ -136,9 +185,11 @@ class PosRemoteController extends ChangeNotifier {
         text: ((cfg['processingFee'] as num?)?.toInt() ?? 0).toString());
     mobRoundCtrl = TextEditingController(
         text: ((cfg['roundToNearest'] as num?)?.toInt() ?? 100).toString());
-    mobMdmFeeCtrl = TextEditingController(text: ((cfg['mdmLockFee'] as num?)?.toInt() ?? 1000).toString());
+    mobMdmFeeCtrl = TextEditingController(
+        text: ((cfg['mdmLockFee'] as num?)?.toInt() ?? 1000).toString());
     mobMdmGraceEnabled = cfg['mdmGraceEnabled'] != false;
-    mobMdmGraceDaysCtrl = TextEditingController(text: ((cfg['mdmGraceDays'] as num?)?.toInt() ?? 5).toString());
+    mobMdmGraceDaysCtrl = TextEditingController(
+        text: ((cfg['mdmGraceDays'] as num?)?.toInt() ?? 5).toString());
     mobOpenBoxType =
         (cfg['openBoxDeductionType']?.toString() ?? 'PERCENT') == 'FIXED'
             ? 'FIXED'
@@ -162,6 +213,7 @@ class PosRemoteController extends ChangeNotifier {
         mobMaxMonth = mobDurations.last;
       }
     }
+
     genEnabled = cfg['generalEnabled'] != false;
     genAdvanceCtrl = TextEditingController(
         text: ((cfg['generalAdvancePercentage'] as num?)?.toDouble() ?? 0.75)
@@ -187,9 +239,11 @@ class PosRemoteController extends ChangeNotifier {
     genRoundCtrl = TextEditingController(
         text: ((cfg['generalRoundToNearest'] as num?)?.toInt() ?? 100)
             .toString());
-    genMdmFeeCtrl = TextEditingController(text: ((cfg['generalMdmLockFee'] as num?)?.toInt() ?? 1000).toString());
+    genMdmFeeCtrl = TextEditingController(
+        text: ((cfg['generalMdmLockFee'] as num?)?.toInt() ?? 1000).toString());
     genMdmGraceEnabled = cfg['generalMdmGraceEnabled'] != false;
-    genMdmGraceDaysCtrl = TextEditingController(text: ((cfg['generalMdmGraceDays'] as num?)?.toInt() ?? 5).toString());
+    genMdmGraceDaysCtrl = TextEditingController(
+        text: ((cfg['generalMdmGraceDays'] as num?)?.toInt() ?? 5).toString());
     genOpenBoxType =
         (cfg['generalOpenBoxDeductionType']?.toString() ?? mobOpenBoxType) ==
                 'FIXED'
@@ -217,6 +271,7 @@ class PosRemoteController extends ChangeNotifier {
       }
     }
     genCustomFields = PosRemoteConfigService.getGeneralCustomFields();
+
     custAdvanceCtrl = TextEditingController(
         text: ((cfg['customAdvancePercentage'] as num?)?.toDouble() ?? 0.8)
             .toString());
@@ -241,9 +296,11 @@ class PosRemoteController extends ChangeNotifier {
     custRoundCtrl = TextEditingController(
         text: ((cfg['customRoundToNearest'] as num?)?.toInt() ?? 100)
             .toString());
-    custMdmFeeCtrl = TextEditingController(text: ((cfg['customMdmLockFee'] as num?)?.toInt() ?? 1000).toString());
+    custMdmFeeCtrl = TextEditingController(
+        text: ((cfg['customMdmLockFee'] as num?)?.toInt() ?? 1000).toString());
     custMdmGraceEnabled = cfg['customMdmGraceEnabled'] != false;
-    custMdmGraceDaysCtrl = TextEditingController(text: ((cfg['customMdmGraceDays'] as num?)?.toInt() ?? 5).toString());
+    custMdmGraceDaysCtrl = TextEditingController(
+        text: ((cfg['customMdmGraceDays'] as num?)?.toInt() ?? 5).toString());
     custOpenBoxType =
         (cfg['customOpenBoxDeductionType']?.toString() ?? mobOpenBoxType) ==
                 'FIXED'
@@ -275,15 +332,17 @@ class PosRemoteController extends ChangeNotifier {
       customAllowedZones =
           rawCustZones.map((e) => e.toString().toUpperCase()).toList();
     }
+
     requireDeviceActivation = cfg['requireDeviceActivation'] != false;
     geofenceEnabled = cfg['geofenceEnabled'] == true;
     geofenceRadiusCtrl = TextEditingController(
         text: ((cfg['geofenceRadiusMeters'] as num?)?.toInt() ?? 150)
             .toString());
-    shopLatCtrl = TextEditingController(
-        text: cfg['shopLatitude']?.toString() ?? '');
-    shopLngCtrl = TextEditingController(
-        text: cfg['shopLongitude']?.toString() ?? '');
+    shopLatCtrl =
+        TextEditingController(text: cfg['shopLatitude']?.toString() ?? '');
+    shopLngCtrl =
+        TextEditingController(text: cfg['shopLongitude']?.toString() ?? '');
+
     shopNameCtrl = TextEditingController(
         text: cfg['shopName']?.toString() ?? 'نایاب قسط پوائنٹ');
     shopSubtitleCtrl = TextEditingController(
@@ -299,17 +358,52 @@ class PosRemoteController extends ChangeNotifier {
     showSoldItems = cfg['showSoldItems'] != false;
     showOnOrderItems = cfg['showOnOrderItems'] != false;
     showCategoryBadge = cfg['showCategoryBadge'] != false;
+
     showUspStrip = cfg['showUspStrip'] != false;
     uspMarqueeEnabled = cfg['uspMarqueeEnabled'] != false;
-    if (cfg['uspPointsList'] is List && (cfg['uspPointsList'] as List).isNotEmpty) {
-      uspPointsList = (cfg['uspPointsList'] as List).map((e) => e.toString()).toList();
+    if (cfg['uspPointsList'] is List &&
+        (cfg['uspPointsList'] as List).isNotEmpty) {
+      uspPointsList =
+          (cfg['uspPointsList'] as List).map((e) => e.toString()).toList();
     }
-    final rawSort = (cfg['defaultPlanSortOrder']?.toString() ?? 'DEFAULT').toUpperCase();
-    defaultPlanSortOrder = ['DEFAULT', 'LOW_MONTHLY', 'SHORTEST_DURATION', 'LOWEST_TOTAL'].contains(rawSort) ? rawSort : 'DEFAULT';
-    condChequeZeroAdvCtrl = TextEditingController(text: cfg['condChequeZeroAdv']?.toString() ?? '');
-    condChequeWithAdvCtrl = TextEditingController(text: cfg['condChequeWithAdv']?.toString() ?? '');
-    condStampZeroAdvCtrl = TextEditingController(text: cfg['condStampZeroAdv']?.toString() ?? '');
-    condStampWithAdvCtrl = TextEditingController(text: cfg['condStampWithAdv']?.toString() ?? '');
+
+    showCardMarqueeRibbon = cfg['showCardMarqueeRibbon'] != false;
+    if (cfg['cardMarqueeTagsList'] is List &&
+        (cfg['cardMarqueeTagsList'] as List).isNotEmpty) {
+      cardMarqueeTagsList = (cfg['cardMarqueeTagsList'] as List)
+          .map((e) => e.toString())
+          .toList();
+    }
+
+    requireChequePhotos = cfg['requireChequePhotos'] == true;
+    final rawSort =
+        (cfg['defaultPlanSortOrder']?.toString() ?? 'DEFAULT').toUpperCase();
+    defaultPlanSortOrder = [
+      'DEFAULT',
+      'LOW_MONTHLY',
+      'SHORTEST_DURATION',
+      'LOWEST_TOTAL',
+    ].contains(rawSort)
+        ? rawSort
+        : 'DEFAULT';
+
+    if ((cfg['guardianWhatsappTemplate']?.toString().trim() ?? '').isNotEmpty) {
+      guardianWhatsappTemplateCtrl.text =
+          cfg['guardianWhatsappTemplate'].toString();
+    }
+    if ((cfg['condChequeZeroAdv']?.toString().trim() ?? '').isNotEmpty) {
+      condChequeZeroAdvCtrl.text = cfg['condChequeZeroAdv'].toString();
+    }
+    if ((cfg['condChequeWithAdv']?.toString().trim() ?? '').isNotEmpty) {
+      condChequeWithAdvCtrl.text = cfg['condChequeWithAdv'].toString();
+    }
+    if ((cfg['condStampZeroAdv']?.toString().trim() ?? '').isNotEmpty) {
+      condStampZeroAdvCtrl.text = cfg['condStampZeroAdv'].toString();
+    }
+    if ((cfg['condStampWithAdv']?.toString().trim() ?? '').isNotEmpty) {
+      condStampWithAdvCtrl.text = cfg['condStampWithAdv'].toString();
+    }
+
     final rawMobGrouping =
         cfg['mobileGroupingMatchKeys'] ?? cfg['groupingMatchKeys'];
     mobileGroupingMatchKeys = rawMobGrouping is List
@@ -320,6 +414,7 @@ class PosRemoteController extends ChangeNotifier {
     generalGroupingMatchKeys = rawGenGrouping is List
         ? rawGenGrouping.map((e) => e.toString()).toList()
         : PosRemoteConfigService.defaultGeneralGroupingKeys();
+
     cashSaleEnabled = cfg['cashSaleEnabled'] != false;
     final rawMarkupType =
         (cfg['cashMarkupType']?.toString() ?? 'NONE').toUpperCase();
@@ -342,11 +437,13 @@ class PosRemoteController extends ChangeNotifier {
     cashMaxCeilingValCtrl =
         TextEditingController(text: _fmtNum(cfg['cashMaxCeilingValue']));
   }
+
   void setGeofenceEnabled(bool v) {
     geofenceEnabled = v;
     PosRemoteConfigService.updateSecurityFlagsImmediately(geofenceEnabled: v);
     notifyListeners();
   }
+
   Future<void> captureCurrentShopLocation() async {
     isFetchingShopLocation = true;
     statusMessage = null;
@@ -387,47 +484,112 @@ class PosRemoteController extends ChangeNotifier {
     } catch (_) {
       isFetchingShopLocation = false;
       isStatusError = true;
-      statusMessage = '⚠️ GPS لوکیشن حاصل نہیں ہو سکی، GPS یا براؤزر پرمیشن چیک کریں۔';
+      statusMessage =
+          '⚠️ GPS لوکیشن حاصل نہیں ہو سکی، GPS یا براؤزر پرمیشن چیک کریں۔';
       notifyListeners();
     }
   }
+
   void setCashSaleEnabled(bool v) { cashSaleEnabled = v; notifyListeners(); }
   void setCashMarkupType(String type) { cashMarkupType = type; notifyListeners(); }
   void setAllowCashPriceEdit(bool v) { allowCashPriceEdit = v; notifyListeners(); }
   void setCashMinFloorType(String type) { cashMinFloorType = type; notifyListeners(); }
   void setCashMaxCeilingType(String type) { cashMaxCeilingType = type; notifyListeners(); }
-  void toggleCategoryGroupingKey({required bool isMobile, required String key, required bool selected}) {
+
+  void toggleCategoryGroupingKey({
+    required bool isMobile,
+    required String key,
+    required bool selected,
+  }) {
     final list = isMobile ? mobileGroupingMatchKeys : generalGroupingMatchKeys;
     selected ? (!list.contains(key) ? list.add(key) : null) : list.remove(key);
     notifyListeners();
   }
-  void setZone(int index) { selectedZoneIndex = index; statusMessage = null; notifyListeners(); }
+
+  void setZone(int index) {
+    selectedZoneIndex = index;
+    statusMessage = null;
+    notifyListeners();
+  }
+
   void setMobOpenBoxType(String val) { mobOpenBoxType = val; notifyListeners(); }
   void setMobMdmGraceEnabled(bool v) { mobMdmGraceEnabled = v; notifyListeners(); }
   void setMobCompounding(bool val) { mobCompounding = val; notifyListeners(); }
   void setMobAddFee(bool val) { mobAddFeeToPrincipal = val; notifyListeners(); }
-  void adjustMobMaxMonth(int delta) { mobMaxMonth = (mobMaxMonth + delta).clamp(6, 36); mobDurations.removeWhere((m) => m > mobMaxMonth); notifyListeners(); }
-  void toggleMobDuration(int m, bool sel) { sel ? (!mobDurations.contains(m) ? mobDurations.add(m) : null) : mobDurations.remove(m); notifyListeners(); }
+  void adjustMobMaxMonth(int delta) {
+    mobMaxMonth = (mobMaxMonth + delta).clamp(6, 36);
+    mobDurations.removeWhere((m) => m > mobMaxMonth);
+    notifyListeners();
+  }
+  void toggleMobDuration(int m, bool sel) {
+    sel ? (!mobDurations.contains(m) ? mobDurations.add(m) : null) : mobDurations.remove(m);
+    notifyListeners();
+  }
+
   void setGenEnabled(bool val) { genEnabled = val; notifyListeners(); }
   void setGenOpenBoxType(String val) { genOpenBoxType = val; notifyListeners(); }
   void setGenMdmGraceEnabled(bool v) { genMdmGraceEnabled = v; notifyListeners(); }
   void setGenCompounding(bool val) { genCompounding = val; notifyListeners(); }
   void setGenAddFee(bool val) { genAddFeeToPrincipal = val; notifyListeners(); }
   void setGenRequireCustomerMdm(bool val) { genRequireCustomerMdm = val; notifyListeners(); }
-  void adjustGenMaxMonth(int delta) { genMaxMonth = (genMaxMonth + delta).clamp(6, 36); genDurations.removeWhere((m) => m > genMaxMonth); notifyListeners(); }
-  void toggleGenDuration(int m, bool sel) { sel ? (!genDurations.contains(m) ? genDurations.add(m) : null) : genDurations.remove(m); notifyListeners(); }
-  void addGeneralField(String urduLabel) { final c = urduLabel.trim(); if (c.isNotEmpty) { genCustomFields.add({'key': 'gen_${DateTime.now().millisecondsSinceEpoch}', 'urduLabel': c}); notifyListeners(); } }
-  void renameGeneralField(int idx, String label) { final c = label.trim(); if (c.isNotEmpty && idx >= 0 && idx < genCustomFields.length) { genCustomFields[idx]['urduLabel'] = c; notifyListeners(); } }
-  void removeGeneralField(int idx) { if (idx >= 0 && idx < genCustomFields.length) { genCustomFields.removeAt(idx); notifyListeners(); } }
+  void adjustGenMaxMonth(int delta) {
+    genMaxMonth = (genMaxMonth + delta).clamp(6, 36);
+    genDurations.removeWhere((m) => m > genMaxMonth);
+    notifyListeners();
+  }
+  void toggleGenDuration(int m, bool sel) {
+    sel ? (!genDurations.contains(m) ? genDurations.add(m) : null) : genDurations.remove(m);
+    notifyListeners();
+  }
+  void addGeneralField(String urduLabel) {
+    final c = urduLabel.trim();
+    if (c.isNotEmpty) {
+      genCustomFields.add({'key': 'gen_${DateTime.now().millisecondsSinceEpoch}', 'urduLabel': c});
+      notifyListeners();
+    }
+  }
+  void renameGeneralField(int idx, String label) {
+    final c = label.trim();
+    if (c.isNotEmpty && idx >= 0 && idx < genCustomFields.length) {
+      genCustomFields[idx]['urduLabel'] = c;
+      notifyListeners();
+    }
+  }
+  void removeGeneralField(int idx) {
+    if (idx >= 0 && idx < genCustomFields.length) {
+      genCustomFields.removeAt(idx);
+      notifyListeners();
+    }
+  }
+
   void setCustOpenBoxType(String val) { custOpenBoxType = val; notifyListeners(); }
   void setCustMdmGraceEnabled(bool v) { custMdmGraceEnabled = v; notifyListeners(); }
   void setCustCompounding(bool val) { custCompounding = val; notifyListeners(); }
   void setCustAddFee(bool val) { custAddFeeToPrincipal = val; notifyListeners(); }
   void setCustRequireCustomerMdm(bool val) { custRequireCustomerMdm = val; notifyListeners(); }
-  void adjustCustMaxMonth(int delta) { custMaxMonth = (custMaxMonth + delta).clamp(6, 36); custDurations.removeWhere((m) => m > custMaxMonth); notifyListeners(); }
-  void toggleCustDuration(int m, bool sel) { sel ? (!custDurations.contains(m) ? custDurations.add(m) : null) : custDurations.remove(m); notifyListeners(); }
-  void toggleCustomAllowedZone(String z, bool sel) { if (sel) { if (!customAllowedZones.contains(z)) customAllowedZones.add(z); } else if (customAllowedZones.length > 1) { customAllowedZones.remove(z); } notifyListeners(); }
-  void setRequireDeviceActivation(bool v) { requireDeviceActivation = v; PosRemoteConfigService.updateSecurityFlagsImmediately(requireDeviceActivation: v); notifyListeners(); }
+  void adjustCustMaxMonth(int delta) {
+    custMaxMonth = (custMaxMonth + delta).clamp(6, 36);
+    custDurations.removeWhere((m) => m > custMaxMonth);
+    notifyListeners();
+  }
+  void toggleCustDuration(int m, bool sel) {
+    sel ? (!custDurations.contains(m) ? custDurations.add(m) : null) : custDurations.remove(m);
+    notifyListeners();
+  }
+  void toggleCustomAllowedZone(String z, bool sel) {
+    if (sel) {
+      if (!customAllowedZones.contains(z)) customAllowedZones.add(z);
+    } else if (customAllowedZones.length > 1) {
+      customAllowedZones.remove(z);
+    }
+    notifyListeners();
+  }
+
+  void setRequireDeviceActivation(bool v) {
+    requireDeviceActivation = v;
+    PosRemoteConfigService.updateSecurityFlagsImmediately(requireDeviceActivation: v);
+    notifyListeners();
+  }
   void setShopLogoUrl(String url) { shopLogoUrl = url; notifyListeners(); }
   void setOwnerPhotoUrl(String url) { ownerPhotoUrl = url; notifyListeners(); }
   void setShowShopLogo(bool v) { showShopLogo = v; notifyListeners(); }
@@ -437,12 +599,49 @@ class PosRemoteController extends ChangeNotifier {
   void setShowSoldItems(bool v) { showSoldItems = v; notifyListeners(); }
   void setShowOnOrderItems(bool v) { showOnOrderItems = v; notifyListeners(); }
   void setShowCategoryBadge(bool v) { showCategoryBadge = v; notifyListeners(); }
+
   void setShowUspStrip(bool v) { showUspStrip = v; notifyListeners(); }
   void setUspMarqueeEnabled(bool v) { uspMarqueeEnabled = v; notifyListeners(); }
+  void addUspPoint(String text) {
+    final c = text.trim();
+    if (c.isNotEmpty) { uspPointsList.add(c); notifyListeners(); }
+  }
+  void editUspPoint(int idx, String text) {
+    final c = text.trim();
+    if (c.isNotEmpty && idx >= 0 && idx < uspPointsList.length) {
+      uspPointsList[idx] = c;
+      notifyListeners();
+    }
+  }
+  void removeUspPoint(int idx) {
+    if (idx >= 0 && idx < uspPointsList.length) {
+      uspPointsList.removeAt(idx);
+      notifyListeners();
+    }
+  }
+
+  void setShowCardMarqueeRibbon(bool v) { showCardMarqueeRibbon = v; notifyListeners(); }
+  void addCardMarqueeTag(String text) {
+    final c = text.trim();
+    if (c.isNotEmpty) { cardMarqueeTagsList.add(c); notifyListeners(); }
+  }
+  void editCardMarqueeTag(int idx, String text) {
+    final c = text.trim();
+    if (c.isNotEmpty && idx >= 0 && idx < cardMarqueeTagsList.length) {
+      cardMarqueeTagsList[idx] = c;
+      notifyListeners();
+    }
+  }
+  void removeCardMarqueeTag(int idx) {
+    if (idx >= 0 && idx < cardMarqueeTagsList.length) {
+      cardMarqueeTagsList.removeAt(idx);
+      notifyListeners();
+    }
+  }
+
+  void setRequireChequePhotos(bool v) { requireChequePhotos = v; notifyListeners(); }
   void setDefaultPlanSortOrder(String v) { defaultPlanSortOrder = v; notifyListeners(); }
-  void addUspPoint(String text) { final c = text.trim(); if (c.isNotEmpty) { uspPointsList.add(c); notifyListeners(); } }
-  void editUspPoint(int idx, String text) { final c = text.trim(); if (c.isNotEmpty && idx >= 0 && idx < uspPointsList.length) { uspPointsList[idx] = c; notifyListeners(); } }
-  void removeUspPoint(int idx) { if (idx >= 0 && idx < uspPointsList.length) { uspPointsList.removeAt(idx); notifyListeners(); } }
+
   Future<void> saveAllSettings() async {
     if (mobDurations.isEmpty || genDurations.isEmpty || custDurations.isEmpty) {
       isStatusError = true;
@@ -460,6 +659,7 @@ class PosRemoteController extends ChangeNotifier {
     }
     final parsedRadius =
         (int.tryParse(geofenceRadiusCtrl.text.trim()) ?? 150).clamp(10, 50000);
+
     final ok = await PosRemoteConfigService.saveFullConfig({
       'advancePercentage': double.tryParse(mobAdvanceCtrl.text.trim()) ?? 0.8,
       'profitWithCheck': double.tryParse(mobProfitCheckCtrl.text.trim()) ?? 0.25,
@@ -482,6 +682,7 @@ class PosRemoteController extends ChangeNotifier {
       'isCompoundingProfit': mobCompounding,
       'addProcessingFeeToPrincipal': mobAddFeeToPrincipal,
       'allowedDurations': List<int>.from(mobDurations)..sort(),
+
       'generalEnabled': genEnabled,
       'generalAdvancePercentage':
           double.tryParse(genAdvanceCtrl.text.trim()) ?? 0.75,
@@ -508,6 +709,7 @@ class PosRemoteController extends ChangeNotifier {
       'generalRequireCustomerMobileMdm': genRequireCustomerMdm,
       'generalAllowedDurations': List<int>.from(genDurations)..sort(),
       'generalCustomFields': genCustomFields,
+
       'customAdvancePercentage':
           double.tryParse(custAdvanceCtrl.text.trim()) ?? 0.8,
       'customProfitWithCheck':
@@ -534,6 +736,7 @@ class PosRemoteController extends ChangeNotifier {
       'customRequireCustomerMobileMdm': custRequireCustomerMdm,
       'customAllowedDurations': List<int>.from(custDurations)..sort(),
       'customAllowedZones': customAllowedZones,
+
       'requireDeviceActivation': requireDeviceActivation,
       'geofenceEnabled': geofenceEnabled,
       'geofenceRadiusMeters': parsedRadius,
@@ -554,7 +757,11 @@ class PosRemoteController extends ChangeNotifier {
       'showUspStrip': showUspStrip,
       'uspMarqueeEnabled': uspMarqueeEnabled,
       'uspPointsList': uspPointsList,
+      'showCardMarqueeRibbon': showCardMarqueeRibbon,
+      'cardMarqueeTagsList': cardMarqueeTagsList,
+      'requireChequePhotos': requireChequePhotos,
       'defaultPlanSortOrder': defaultPlanSortOrder,
+      'guardianWhatsappTemplate': guardianWhatsappTemplateCtrl.text.trim(),
       'condChequeZeroAdv': condChequeZeroAdvCtrl.text.trim(),
       'condChequeWithAdv': condChequeWithAdvCtrl.text.trim(),
       'condStampZeroAdv': condStampZeroAdvCtrl.text.trim(),
@@ -571,12 +778,14 @@ class PosRemoteController extends ChangeNotifier {
       'cashMaxCeilingValue':
           double.tryParse(cashMaxCeilingValCtrl.text.trim()) ?? 0,
     });
+
     isStatusError = !ok;
     statusMessage = ok
-        ? '✅ تمام ریموٹ سیٹنگز اور نقد فروخت بیریئر کنٹرول محفوظ ہو کر POS پر سنک ہو گئے!'
+        ? '✅ تمام ریموٹ سیٹنگز محفوظ ہو کر POS پر سنک ہو گئے!'
         : '⚠️ محفوظ کرتے وقت مسئلہ پیش آیا، دوبارہ کوشش کریں۔';
     notifyListeners();
   }
+
   @override
   void dispose() {
     for (final c in [
@@ -590,8 +799,9 @@ class PosRemoteController extends ChangeNotifier {
       custDueDayCtrl, custGraceDaysCtrl, custFeeCtrl, custRoundCtrl,
       custMdmFeeCtrl, custMdmGraceDaysCtrl, custOpenBoxValCtrl, custMaxRiskCtrl, custAdminPinCtrl,
       geofenceRadiusCtrl, shopLatCtrl, shopLngCtrl, shopNameCtrl,
-      shopSubtitleCtrl, tickerTextCtrl, cashMarkupValCtrl, condChequeZeroAdvCtrl, condChequeWithAdvCtrl, condStampZeroAdvCtrl, condStampWithAdvCtrl,
-      cashMinFloorValCtrl, cashMaxCeilingValCtrl,
+      shopSubtitleCtrl, tickerTextCtrl, cashMarkupValCtrl,
+      cashMinFloorValCtrl, cashMaxCeilingValCtrl, guardianWhatsappTemplateCtrl,
+      condChequeZeroAdvCtrl, condChequeWithAdvCtrl, condStampZeroAdvCtrl, condStampWithAdvCtrl,
     ]) {
       c.dispose();
     }
