@@ -219,6 +219,18 @@ class CustomRatesConfigUi extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
+              SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('🛡️ MDM لاک مہلت (Buffer Period) آن رکھیں', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                value: controller.custMdmGraceEnabled,
+                activeTrackColor: AppColors.primaryEmerald,
+                onChanged: controller.setCustMdmGraceEnabled,
+              ),
+              if (controller.custMdmGraceEnabled) ...[
+                _numField('قسط کی تاریخ کے بعد مہلت (دن)', controller.custMdmGraceDaysCtrl, isDecimal: false),
+                const SizedBox(height: 8),
+              ],
               Row(
                 children: [
                   Expanded(

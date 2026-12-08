@@ -124,8 +124,9 @@ class PosRemoteController extends ChangeNotifier {
         text: ((cfg['processingFee'] as num?)?.toInt() ?? 0).toString());
     mobRoundCtrl = TextEditingController(
         text: ((cfg['roundToNearest'] as num?)?.toInt() ?? 100).toString());
-    mobMdmFeeCtrl = TextEditingController(
-        text: ((cfg['mdmLockFee'] as num?)?.toInt() ?? 1000).toString());
+    mobMdmFeeCtrl = TextEditingController(text: ((cfg['mdmLockFee'] as num?)?.toInt() ?? 1000).toString());
+    mobMdmGraceEnabled = cfg['mdmGraceEnabled'] != false;
+    mobMdmGraceDaysCtrl = TextEditingController(text: ((cfg['mdmGraceDays'] as num?)?.toInt() ?? 5).toString());
     mobOpenBoxType =
         (cfg['openBoxDeductionType']?.toString() ?? 'PERCENT') == 'FIXED'
             ? 'FIXED'
@@ -174,8 +175,9 @@ class PosRemoteController extends ChangeNotifier {
     genRoundCtrl = TextEditingController(
         text: ((cfg['generalRoundToNearest'] as num?)?.toInt() ?? 100)
             .toString());
-    genMdmFeeCtrl = TextEditingController(
-        text: ((cfg['generalMdmLockFee'] as num?)?.toInt() ?? 1000).toString());
+    genMdmFeeCtrl = TextEditingController(text: ((cfg['generalMdmLockFee'] as num?)?.toInt() ?? 1000).toString());
+    genMdmGraceEnabled = cfg['generalMdmGraceEnabled'] != false;
+    genMdmGraceDaysCtrl = TextEditingController(text: ((cfg['generalMdmGraceDays'] as num?)?.toInt() ?? 5).toString());
     genOpenBoxType =
         (cfg['generalOpenBoxDeductionType']?.toString() ?? mobOpenBoxType) ==
                 'FIXED'
@@ -227,8 +229,9 @@ class PosRemoteController extends ChangeNotifier {
     custRoundCtrl = TextEditingController(
         text: ((cfg['customRoundToNearest'] as num?)?.toInt() ?? 100)
             .toString());
-    custMdmFeeCtrl = TextEditingController(
-        text: ((cfg['customMdmLockFee'] as num?)?.toInt() ?? 1000).toString());
+    custMdmFeeCtrl = TextEditingController(text: ((cfg['customMdmLockFee'] as num?)?.toInt() ?? 1000).toString());
+    custMdmGraceEnabled = cfg['customMdmGraceEnabled'] != false;
+    custMdmGraceDaysCtrl = TextEditingController(text: ((cfg['customMdmGraceDays'] as num?)?.toInt() ?? 5).toString());
     custOpenBoxType =
         (cfg['customOpenBoxDeductionType']?.toString() ?? mobOpenBoxType) ==
                 'FIXED'

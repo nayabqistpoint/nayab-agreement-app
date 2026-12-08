@@ -799,6 +799,30 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
                 dense: true,
                 visualDensity: VisualDensity.compact,
                 title: const Text(
+                  '🏷️ کارڈز پر کیٹگری بیج (موبائل / جنرل) دکھائیں',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                value: controller.showCategoryBadge,
+                activeTrackColor: AppColors.primaryEmerald,
+                onChanged: controller.setShowCategoryBadge,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                title: const Text(
+                  '🏷️ کارڈز پر کیٹگری بیج (موبائل / جنرل) دکھائیں',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                value: controller.showCategoryBadge,
+                activeTrackColor: AppColors.primaryEmerald,
+                onChanged: controller.setShowCategoryBadge,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                title: const Text(
                   '📦 آرڈر پر دستیاب (On-Order) آئٹمز دکھائیں',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                 ),
