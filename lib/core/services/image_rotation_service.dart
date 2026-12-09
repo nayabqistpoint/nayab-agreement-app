@@ -6,7 +6,7 @@ class ImageRotationService {
     final clean = urlOrPath.trim();
     if (clean.isEmpty) return '';
     final noQuery = clean.split('?').first.split('#').first;
-    return noQuery.replaceAll(RegExp(r'/upload/[^/]+/'), '/upload/');
+    return noQuery.replaceAll(RegExp(r'/upload/[a-zA-Z0-9_,:\-]+/'), '/upload/');
   }
 
   static String keyFor(String urlOrPath) {

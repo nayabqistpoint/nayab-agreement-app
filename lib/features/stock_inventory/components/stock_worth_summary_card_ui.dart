@@ -10,36 +10,85 @@ class StockWorthSummaryCardUi extends StatelessWidget {
     required this.allStockItems,
   });
 
-  Widget _rowItem(
-    String label,
-    String value, {
-    bool isGrand = false,
-    Color? valColor,
+  bool _isPhysicalStockUnit(StockMap item) {
+    final st =
+        (item['status']?.toString() ?? 'AVAILABLE').trim().toUpperCase();
+    if (st != 'AVAILABLE' && st != 'RESERVED') return false;
+    if (item['isOnOrder'] == true || item['isCustomEstimate'] == true) {
+      return false;
+    }
+    // کسٹم یا آن-ڈیمانڈ آرڈر جو ابھی بازار سے خریدا نہیں گیا اسے فزیکل اسٹاک میں نہ گنیں
+    if (item['needsPurchaseVerification'] == true) {
+      return false;
+    }
+    return true;
+  }
+
+  Widget _categoryBreakdownBox({
+    required String iconEmoji,
+    required String title,
+    required int availCount,
+    required int availWorth,
+    required int reservedCount,
+    required int reservedWorth,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.5),
-      child: Row(
+    final int totalCount = availCount + reservedCount;
+    final int totalWorth = availWorth + reservedWorth;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.warmSubtleSurface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderLight, width: 1.1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: isGrand ? 16.5 : 15,
-                fontWeight: FontWeight.w900,
-                color: isGrand ? AppColors.textDark : AppColors.textMuted,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$iconEmoji $title ($totalCount پیسز):',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.textDark,
+                  ),
+                ),
               ),
-            ),
+              Text(
+                'Rs. $totalWorth',
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.primaryEmerald,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: isGrand ? 19 : 16.5,
-              fontWeight: FontWeight.w900,
-              color: valColor ?? AppColors.textDark,
-            ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '✅ موجود: $availCount (Rs. $availWorth)',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.successGreen,
+                  ),
+                ),
+              ),
+              Text(
+                '🔒 بُک شدہ: $reservedCount (Rs. $reservedWorth)',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.pendingOrange,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -48,37 +97,58 @@ class StockWorthSummaryCardUi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    int mobileCount = 0;
-    int mobilePurchaseWorth = 0;
-    int generalCount = 0;
-    int generalPurchaseWorth = 0;
+    int mobAvailCount = 0;
+    int mobAvailWorth = 0;
+    int mobResCount = 0;
+    int mobResWorth = 0;
+
+    int genAvailCount = 0;
+    int genAvailWorth = 0;
+    int genResCount = 0;
+    int genResWorth = 0;
+
+    int pendingPurchaseDemandCount = 0;
 
     for (final item in allStockItems) {
       final st =
           (item['status']?.toString() ?? 'AVAILABLE').trim().toUpperCase();
-      if (st == 'ON_ORDER' || st == 'SOLD' || st == 'DELETED') continue;
-      if (st != 'AVAILABLE' && st != 'RESERVED') continue;
-      if (item['isOnOrder'] == true || item['isCustomEstimate'] == true) {
+      if (st == 'RESERVED' && item['needsPurchaseVerification'] == true) {
+        pendingPurchaseDemandCount++;
         continue;
       }
+      if (!_isPhysicalStockUnit(item)) continue;
 
       final cat =
           (item['productCategory']?.toString() ?? 'MOBILE').toUpperCase();
       final int purchase = (item['purchasePrice'] as num?)?.toInt() ??
           int.tryParse(item['purchasePrice']?.toString() ?? '0') ??
           0;
+      final bool isReserved = st == 'RESERVED';
 
       if (cat == 'ELECTRONICS') {
-        generalCount++;
-        generalPurchaseWorth += purchase;
+        if (isReserved) {
+          genResCount++;
+          genResWorth += purchase;
+        } else {
+          genAvailCount++;
+          genAvailWorth += purchase;
+        }
       } else {
-        mobileCount++;
-        mobilePurchaseWorth += purchase;
+        if (isReserved) {
+          mobResCount++;
+          mobResWorth += purchase;
+        } else {
+          mobAvailCount++;
+          mobAvailWorth += purchase;
+        }
       }
     }
 
-    final int totalUnits = mobileCount + generalCount;
-    final int grandPurchaseWorth = mobilePurchaseWorth + generalPurchaseWorth;
+    final int totalPhysicalUnits =
+        mobAvailCount + mobResCount + genAvailCount + genResCount;
+    final int totalAvailableWorth = mobAvailWorth + genAvailWorth;
+    final int totalReservedWorth = mobResWorth + genResWorth;
+    final int grandPurchaseWorth = totalAvailableWorth + totalReservedWorth;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -123,7 +193,7 @@ class StockWorthSummaryCardUi extends StatelessWidget {
                 const SizedBox(width: 7),
                 const Expanded(
                   child: Text(
-                    'موجودہ اسٹاک مالیت',
+                    'موجودہ فزیکل اسٹاک مالیت',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -142,7 +212,7 @@ class StockWorthSummaryCardUi extends StatelessWidget {
                     borderRadius: BorderRadius.circular(7),
                   ),
                   child: Text(
-                    '$totalUnits پیسز',
+                    '$totalPhysicalUnits پیسز',
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
@@ -154,24 +224,60 @@ class StockWorthSummaryCardUi extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          _rowItem(
-            '📱 موبائل اسٹاک ($mobileCount یونٹس):',
-            'Rs. $mobilePurchaseWorth',
+          _categoryBreakdownBox(
+            iconEmoji: '📱',
+            title: 'موبائل اسٹاک',
+            availCount: mobAvailCount,
+            availWorth: mobAvailWorth,
+            reservedCount: mobResCount,
+            reservedWorth: mobResWorth,
           ),
-          _rowItem(
-            '🧊 جنرل اشیاء ($generalCount یونٹس):',
-            'Rs. $generalPurchaseWorth',
+          _categoryBreakdownBox(
+            iconEmoji: '🧊',
+            title: 'جنرل اشیاء',
+            availCount: genAvailCount,
+            availWorth: genAvailWorth,
+            reservedCount: genResCount,
+            reservedWorth: genResWorth,
           ),
+          if (pendingPurchaseDemandCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                'ℹ️ نوٹ: $pendingPurchaseDemandCount آن-ڈیمانڈ / کسٹم آرڈرز کی خریداری ابھی باقی ہے (ان کی رقم خریداری کے بعد شامل ہوگی)۔',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.pendingOrange,
+                ),
+              ),
+            ),
           const Divider(
-            height: 14,
+            height: 12,
             color: AppColors.borderLight,
             thickness: 1.3,
           ),
-          _rowItem(
-            '💰 کل موجودہ خرید مالیت:',
-            'Rs. $grandPurchaseWorth',
-            isGrand: true,
-            valColor: AppColors.primaryEmerald,
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  '💰 کل فزیکل خرید مالیت (موجود + بُک):',
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.textDark,
+                  ),
+                ),
+              ),
+              Text(
+                'Rs. $grandPurchaseWorth',
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.primaryEmerald,
+                ),
+              ),
+            ],
           ),
         ],
       ),
