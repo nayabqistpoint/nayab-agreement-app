@@ -7,7 +7,7 @@ import Foundation
 
 import cloud_firestore
 import connectivity_plus
-import file_picker_darwin
+import file_picker
 import file_selector_macos
 import firebase_core
 import flutter_local_notifications
