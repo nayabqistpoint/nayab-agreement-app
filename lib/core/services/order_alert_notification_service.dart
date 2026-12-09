@@ -16,14 +16,7 @@ class OrderAlertNotificationService {
   static Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
-    if (kIsWeb) {
-      try {
-        if (web.Notification.permission == 'default') {
-          web.Notification.requestPermission();
-        }
-      } catch (_) {}
-      return;
-    }
+    if (kIsWeb) return;
     try {
       const androidInit =
           AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -117,14 +110,7 @@ class OrderAlertNotificationService {
       );
     }
 
-    if (kIsWeb) {
-      try {
-        if (web.Notification.permission == 'default') {
-          web.Notification.requestPermission();
-        }
-      } catch (_) {}
-      return;
-    }
+    if (kIsWeb) return;
 
     try {
       const androidDetails = AndroidNotificationDetails(
