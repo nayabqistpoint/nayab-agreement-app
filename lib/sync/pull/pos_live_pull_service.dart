@@ -68,6 +68,11 @@ class PosLivePullService {
       final localRaw = box.get(doc.id);
       if (localRaw is Map) {
         if (localRaw['isSynced'] == false) continue;
+        if (boxName == BoxNames.stockBox && localRaw['images'] is List) {
+          final hasPendingLocalImg = (localRaw['images'] as List)
+              .any((e) => e.toString().isNotEmpty && !e.toString().startsWith('http'));
+          if (hasPendingLocalImg) continue;
+        }
         final localUpdated = localRaw['updatedAt']?.toString() ?? '';
         final cloudUpdated = cloudData['updatedAt']?.toString() ?? '';
         if (localUpdated == cloudUpdated && localRaw['isSynced'] == true) {

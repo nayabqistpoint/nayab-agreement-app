@@ -103,7 +103,7 @@ class PosRemoteController extends ChangeNotifier {
   List<String> cardMarqueeTagsList = [
     '⭐ بغیر ایڈوانس: Rs. {zeroAdv} /ماہ',
     '📉 کم ترین قسط: Rs. {minMonthly} /ماہ',
-    '⚡ مختصر مدت: صرف {minMonths} ماہ',
+    '⏳ زیادہ سے زیادہ مدت: {minMonths} ماہ تک',
     '💰 کم کل مالیت: Rs. {minTotal}',
   ];
 

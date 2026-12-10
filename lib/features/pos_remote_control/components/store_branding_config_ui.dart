@@ -939,7 +939,7 @@ class _StoreBrandingConfigUiState extends State<StoreBrandingConfigUi> {
                       ),
                       DropdownMenuItem(
                         value: 'SHORT_DURATION',
-                        child: Text('⚡ مختصر مدت (کم مہینوں میں ملکیت)'),
+                        child: Text('⏳ زیادہ سے زیادہ مدت (آسان طویل اقساط)'),
                       ),
                       DropdownMenuItem(
                         value: 'LOW_TOTAL',
