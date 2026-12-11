@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/studio_photo_cleaner_service.dart';
 import '../../../core/widgets/portable_image_ui.dart';
 class StockPhotoPickerUi extends StatelessWidget {
   final List<String> imagePaths;
@@ -206,6 +207,26 @@ class StockPhotoPickerUi extends StatelessWidget {
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.bold,
                               ),
+                            ),
+                          ),
+                        ),
+                      if (!isUploaded)
+                        Positioned(
+                          bottom: 2,
+                          left: 2,
+                          child: GestureDetector(
+                            onTap: () async {
+                              final cleaned = await StudioPhotoCleanerService.cleanBackgroundToWhite(path);
+                              if (cleaned != null) {
+                                final updated = List<String>.from(imagePaths);
+                                updated[index] = cleaned;
+                                onImagesChanged(updated);
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(color: AppColors.primaryEmerald, borderRadius: BorderRadius.circular(4)),
+                              child: const Icon(Icons.auto_fix_high_rounded, size: 12, color: AppColors.goldHighlight),
                             ),
                           ),
                         ),

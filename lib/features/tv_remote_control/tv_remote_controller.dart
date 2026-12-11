@@ -24,6 +24,8 @@ class TvRemoteController extends ChangeNotifier {
   core.bool enableVoiceTts = false;
   core.bool forceFullscreenAd = false;
   core.bool enableAutoAdBreak = true;
+  core.bool sortDescending = false;
+  core.bool waitFullScroll = true;
 
   core.List<core.String> tickerAnnouncements = [];
   core.List<core.String> trustDeals = [];
@@ -55,6 +57,8 @@ class TvRemoteController extends ChangeNotifier {
     enableVoiceTts = cfg['enableVoiceTts'] == true;
     forceFullscreenAd = cfg['forceFullscreenAd'] == true;
     enableAutoAdBreak = cfg['enableAutoAdBreak'] != false;
+    sortDescending = cfg['sortDescending'] == true;
+    waitFullScroll = cfg['waitFullScroll'] != false;
 
     tickerAnnouncements = (cfg['tickerAnnouncements'] as core.List?)
             ?.map((e) => e.toString())
@@ -103,6 +107,8 @@ class TvRemoteController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setSortDescending(core.bool v) { sortDescending = v; notifyListeners(); }
+  void setWaitFullScroll(core.bool v) { waitFullScroll = v; notifyListeners(); }
   void setEnableAutoAdBreak(core.bool v) {
     enableAutoAdBreak = v;
     notifyListeners();
@@ -247,6 +253,8 @@ class TvRemoteController extends ChangeNotifier {
       'enableVoiceTts': enableVoiceTts,
       'forceFullscreenAd': forceFullscreenAd,
       'enableAutoAdBreak': enableAutoAdBreak,
+      'sortDescending': sortDescending,
+      'waitFullScroll': waitFullScroll,
       'fullscreenAdTitle': adTitleCtrl.text.trim(),
       'fullscreenAdSubtitle': adSubtitleCtrl.text.trim(),
       'offerCountdownLabel': countdownLabelCtrl.text.trim(),

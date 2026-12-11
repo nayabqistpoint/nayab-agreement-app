@@ -90,6 +90,91 @@ class TvGeneralAndAdConfigUi extends StatelessWidget {
                     _dec('آفر کاؤنٹ ڈاؤن پٹی کا عنوان', Icons.local_offer_outlined),
               ),
               const Divider(height: 14),
+              const Text(
+                '📐 پیکجز کی ترتیب اور اسکرول رفتار کا طریقہ:',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.primaryEmerald,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      label: const Center(
+                        child: Text('⬆️ صعودی (6 تا 12 ماہ)',
+                            style: TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w900)),
+                      ),
+                      selected: !controller.sortDescending,
+                      selectedColor: AppColors.primaryEmerald,
+                      labelStyle: TextStyle(
+                          color: !controller.sortDescending
+                              ? Colors.white
+                              : AppColors.textDark),
+                      onSelected: (_) => controller.setSortDescending(false),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: ChoiceChip(
+                      label: const Center(
+                        child: Text('⬇️ نزولی (12 تا 6 ماہ)',
+                            style: TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w900)),
+                      ),
+                      selected: controller.sortDescending,
+                      selectedColor: AppColors.primaryEmerald,
+                      labelStyle: TextStyle(
+                          color: controller.sortDescending
+                              ? Colors.white
+                              : AppColors.textDark),
+                      onSelected: (_) => controller.setSortDescending(true),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      label: const Center(
+                        child: Text('📜 آخری پیکیج تک پورا اسکرول',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w900)),
+                      ),
+                      selected: controller.waitFullScroll,
+                      selectedColor: AppColors.primaryEmerald,
+                      labelStyle: TextStyle(
+                          color: controller.waitFullScroll
+                              ? Colors.white
+                              : AppColors.textDark),
+                      onSelected: (_) => controller.setWaitFullScroll(true),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: ChoiceChip(
+                      label: const Center(
+                        child: Text('⏱️ مقررہ سیکنڈز بعد تبدیلی',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w900)),
+                      ),
+                      selected: !controller.waitFullScroll,
+                      selectedColor: AppColors.primaryEmerald,
+                      labelStyle: TextStyle(
+                          color: !controller.waitFullScroll
+                              ? Colors.white
+                              : AppColors.textDark),
+                      onSelected: (_) => controller.setWaitFullScroll(false),
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 14),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,

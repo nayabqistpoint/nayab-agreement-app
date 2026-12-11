@@ -15,7 +15,9 @@ class TvRemoteConfigService {
   static TvConfigMap getDefaults() {
     return {
       'shopPhone': '03012700351',
-      'slideDurationSeconds': 26,
+      'slideDurationSeconds': 30,
+      'sortDescending': false,
+      'waitFullScroll': true,
       'enableBudgetFinder': true,
       'enableVoiceTts': false,
       'forceFullscreenAd': false,
