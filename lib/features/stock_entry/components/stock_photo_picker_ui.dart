@@ -34,7 +34,8 @@ class StockPhotoPickerUi extends StatelessWidget {
       if (updated.length >= 6) break;
       final portable = await _toPortablePath(f);
       if (portable != null && portable.isNotEmpty) {
-        updated.add(portable);
+        final cleaned = await StudioPhotoCleanerService.cleanBackgroundToWhite(portable);
+        updated.add(cleaned ?? portable);
       }
     }
     onImagesChanged(updated);
@@ -51,7 +52,8 @@ class StockPhotoPickerUi extends StatelessWidget {
     if (photo == null) return;
     final portable = await _toPortablePath(photo);
     if (portable != null && portable.isNotEmpty) {
-      final updated = List<String>.from(imagePaths)..add(portable);
+      final cleaned = await StudioPhotoCleanerService.cleanBackgroundToWhite(portable);
+      final updated = List<String>.from(imagePaths)..add(cleaned ?? portable);
       onImagesChanged(updated);
     }
   }

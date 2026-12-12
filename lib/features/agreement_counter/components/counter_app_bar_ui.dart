@@ -7,7 +7,6 @@ import '../../pos_remote_control/services/pos_remote_config_service.dart';
 class CounterAppBarUi extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onOpenStockInventory;
   final VoidCallback onOpenPosRemote;
-  final VoidCallback onOpenTvRemote;
   final VoidCallback onOpenCustomerDirectory;
   final VoidCallback onReset;
 
@@ -15,7 +14,6 @@ class CounterAppBarUi extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     required this.onOpenStockInventory,
     required this.onOpenPosRemote,
-    required this.onOpenTvRemote,
     required this.onOpenCustomerDirectory,
     required this.onReset,
   });
@@ -37,11 +35,6 @@ class CounterAppBarUi extends StatelessWidget implements PreferredSizeWidget {
           icon: const Icon(Icons.inventory_2_outlined),
           tooltip: 'اسٹاک انٹری و مینجمنٹ',
           onPressed: onOpenStockInventory,
-        ),
-        IconButton(
-          icon: const Icon(Icons.tv_rounded),
-          tooltip: 'شو روم LED TV ریموٹ کنٹرول',
-          onPressed: onOpenTvRemote,
         ),
         ValueListenableBuilder(
           valueListenable: HiveBoxManager.listenToBox(BoxNames.posDevicesBox),

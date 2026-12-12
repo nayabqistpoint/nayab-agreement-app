@@ -5,7 +5,6 @@ import '../../core/utils/qr_scanner.dart';
 import '../agreement_bucket_view/bucket_view_page.dart';
 import '../customer_directory/customer_directory_page.dart';
 import '../pos_remote_control/pos_remote_page.dart';
-import '../tv_remote_control/tv_remote_page.dart';
 import '../stamp_agreement/stamp_studio_page.dart';
 import '../stock_inventory/stock_inventory_page.dart';
 import 'agreement_counter_controller.dart';
@@ -192,10 +191,6 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
           onOpenStockInventory: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const StockInventoryPage()),
-          ),
-          onOpenTvRemote: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const TvRemotePage()),
           ),
           onOpenPosRemote: () => Navigator.push(
             context,
