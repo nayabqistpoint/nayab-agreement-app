@@ -11,7 +11,6 @@ class CloudinaryStorageService {
   static Uri get _uploadUri =>
       Uri.parse('https://api.cloudinary.com/v1_1/$cloudName/image/upload');
 
-  /// کسی بھی پلیٹ فارم (Web / Android / Windows) سے تصویر کے بائٹس اپلوڈ کرنا
   static Future<String?> uploadImageBytes({
     required Uint8List bytes,
     required String fileName,
@@ -60,7 +59,6 @@ class CloudinaryStorageService {
     return null;
   }
 
-  /// پاتھ، blob URL، یا data:image URL سے بائٹس پڑھ کر Cloudinary پر اپلوڈ کرنا
   static Future<String?> uploadImageFile({
     required String filePath,
     required String subFolder,
@@ -71,7 +69,6 @@ class CloudinaryStorageService {
     if (cleanPath.startsWith('http://') || cleanPath.startsWith('https://')) {
       return cleanPath;
     }
-
     try {
       Uint8List bytes;
       String fileName = 'img_${DateTime.now().millisecondsSinceEpoch}.jpg';
@@ -100,7 +97,6 @@ class CloudinaryStorageService {
     }
   }
 
-  /// اسٹاک موبائل کی تصاویر اپلوڈ کرنا: nayab_qist_point/stock_devices/{stockId}
   static Future<List<String>> uploadStockImages({
     required String stockId,
     required List<String> pathsOrUrls,
@@ -128,7 +124,6 @@ class CloudinaryStorageService {
     return finalUrls;
   }
 
-  /// کسٹمر کی ڈیل تصاویر اپلوڈ کرنا: nayab_qist_point/customers/{cnic}/deals/{dealId}
   static Future<String?> uploadCustomerDealPhoto({
     required String customerCnic,
     required String dealId,
