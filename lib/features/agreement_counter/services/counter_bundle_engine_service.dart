@@ -52,6 +52,7 @@ class CounterBundleEngineService {
     required double fallbackSide,
     required String paperSize,
     Map<String, Uint8List>? customTemplateStamps,
+    List<String> attachmentPaths = const [],
   }) async {
     if (selectedTitles.isEmpty) {
       return (
@@ -165,6 +166,7 @@ class CounterBundleEngineService {
       }
     }
 
+    for (int a = 0; a < attachmentPaths.length; a++) { allPages.add(BundlePageMeta(templateTitle: 'ثبوت #${a + 1}', mode: DocumentMode.plainDocument, text: '__ATTACHMENT_A4_SHEET__:${attachmentPaths[a]}|${a + 1}|${attachmentPaths.length}', stampBg: null, topMargin: 0, bottomMargin: 0, sideMargin: 0, fontSize: fontSize, isFirstPageOfDoc: true, originalPaperSize: 'A4', floatingBoxes: const [], fieldValues: fieldValues)); }
     return (
       bundlePages: allPages.isEmpty
           ? [

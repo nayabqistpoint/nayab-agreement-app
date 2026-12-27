@@ -3,6 +3,7 @@ import '../../../../core/models/document_template_model.dart';
 import '../../pdf_editor/components/pdf_form_counter_preview.dart';
 import '../../stamp_agreement/components/stamp_counter_preview.dart';
 import '../services/counter_bundle_engine_service.dart';
+import 'attachment_a4_sheet_ui.dart';
 import 'cnic_copy_a4_sheet_ui.dart';
 
 class CounterCanvasViewerUi extends StatelessWidget {
@@ -60,7 +61,7 @@ class CounterCanvasViewerUi extends StatelessWidget {
                             : null,
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 20.0),
-                          child: page.text == '__CNIC_A4_SHEET__' ? CnicCopyA4SheetUi(fieldValues: page.fieldValues) : isFormFiller
+                          child: page.text.startsWith('__ATTACHMENT_A4_SHEET__:') ? (() { final parts = page.text.substring('__ATTACHMENT_A4_SHEET__:'.length).split('|'); return AttachmentA4SheetUi(imagePath: parts.isNotEmpty ? parts[0] : '', attachmentIndex: parts.length > 1 ? (int.tryParse(parts[1]) ?? 1) : 1, totalAttachments: parts.length > 2 ? (int.tryParse(parts[2]) ?? 1) : 1, fieldValues: page.fieldValues); })() : page.text == '__CNIC_A4_SHEET__' ? CnicCopyA4SheetUi(fieldValues: page.fieldValues) : isFormFiller
                               ? PdfFormCounterPreview(
                                   bgImage: page.stampBg,
                                   paperSize: page.originalPaperSize,

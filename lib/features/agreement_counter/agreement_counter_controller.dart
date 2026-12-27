@@ -32,6 +32,7 @@ class AgreementCounterController extends ChangeNotifier {
 
   List<String> tempDeliveryPhotoPaths = [];
   List<String> tempSignedDocPhotoPaths = [];
+  List<String> customerAttachments = [];
 
   int get legalPagesCount => bundlePages
       .where((p) => p.originalPaperSize.toLowerCase().contains('legal'))
@@ -127,6 +128,7 @@ class AgreementCounterController extends ChangeNotifier {
       fallbackSide: sideMargin,
       paperSize: paperSize,
       customTemplateStamps: customTemplateStamps,
+      attachmentPaths: customerAttachments,
     );
     bundlePages = result.bundlePages;
     requiredFields = result.combinedRequiredFields;
@@ -160,6 +162,7 @@ class AgreementCounterController extends ChangeNotifier {
     activeDeal = null;
     tempDeliveryPhotoPaths = [];
     tempSignedDocPhotoPaths = [];
+    customerAttachments = [];
     currentFieldValues.clear();
     recalculateBundle();
     persistState();
@@ -265,6 +268,8 @@ class AgreementCounterController extends ChangeNotifier {
     return deal;
   }
 
+  void addCustomerAttachment(String path) { if (path.trim().isEmpty) return; customerAttachments.add(path.trim()); recalculateBundle(); notifyListeners(); }
+  void clearCustomerAttachments() { customerAttachments.clear(); recalculateBundle(); notifyListeners(); }
   void persistState() {
     final payload = CounterPayloadBuilder.buildDraftPayload(
       templateTitle: selectedTemplates.isNotEmpty ? selectedTemplates.first : '',

@@ -320,8 +320,8 @@ class StockInventoryStorageService {
           : <String, dynamic>{};
       final existingStatus =
           (existingMap['status']?.toString() ?? 'AVAILABLE').toUpperCase();
-      final bool isUnitLinkedToOrder =
-          i == 0 && linkedOrderEntry != null && !isOnOrder;
+      final String unitCodeCheck = isOnOrder ? '' : unitValue('imeiOrSerial', imeiOrSerial.trim(), i);
+      final bool isUnitLinkedToOrder = i == 0 && linkedOrderEntry != null && !isOnOrder && unitCodeCheck.isNotEmpty;
 
       String resolvedStatus;
       if (isUnitLinkedToOrder) {
@@ -401,7 +401,7 @@ class StockInventoryStorageService {
       await _updateCounterTo(currentMax);
     }
 
-    if (linkedOrderEntry != null) {
+    if (linkedOrderEntry != null && !isOnOrder && firstResolvedCode.isNotEmpty) {
       final orderMap = StockMap.from(linkedOrderEntry.data);
       final resolvedName = unitValue('itemName', itemName.trim(), 0);
       final int firstPurchase =

@@ -2,89 +2,101 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 
 class CounterScannerBarUi extends StatelessWidget {
-  final VoidCallback onScanProduct;
   final VoidCallback onScanCnic;
-  final int activeIndex; // 0 = کوئی نہیں، 1 = پروڈکٹ، 2 = شناختی کارڈ
+  final VoidCallback onAddAttachment;
+  final int attachmentCount;
+  final VoidCallback? onClearAttachments;
 
   const CounterScannerBarUi({
     super.key,
-    required this.onScanProduct,
     required this.onScanCnic,
-    this.activeIndex = 0,
+    required this.onAddAttachment,
+    this.attachmentCount = 0,
+    this.onClearAttachments,
   });
-
-  Widget _buildScannerButton({
-    required String label,
-    required IconData icon,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? AppColors.primaryEmerald.withAlpha(20) : Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isSelected ? AppColors.primaryEmerald : const Color(0xFFE2E8F0),
-              width: isSelected ? 1.5 : 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withAlpha(5),
-                blurRadius: 3,
-                offset: const Offset(0, 1),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 18,
-                color: isSelected ? AppColors.primaryEmerald : const Color(0xFF475569),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                    color: isSelected ? AppColors.primaryEmerald : const Color(0xFF334155),
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       child: Row(
         children: [
-          _buildScannerButton(
-            label: 'پروڈکٹ QR اسکین',
-            icon: Icons.qr_code_scanner,
-            isSelected: activeIndex == 1,
-            onTap: onScanProduct,
+          Expanded(
+            child: InkWell(
+              onTap: onScanCnic,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.badge_outlined, size: 17, color: AppColors.primaryEmerald),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'شناختی کارڈ اسکین',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-          const SizedBox(width: 8),
-          _buildScannerButton(
-            label: 'شناختی کارڈ اسکین',
-            icon: Icons.badge_outlined,
-            isSelected: activeIndex == 2,
-            onTap: onScanCnic,
+          const SizedBox(width: 6),
+          Expanded(
+            child: InkWell(
+              onTap: onAddAttachment,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+                decoration: BoxDecoration(
+                  color: attachmentCount > 0 ? AppColors.warmTintEmerald : const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: attachmentCount > 0 ? AppColors.primaryEmerald : Colors.amber.shade700,
+                    width: attachmentCount > 0 ? 1.4 : 1.0,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.add_photo_alternate_outlined,
+                      size: 17,
+                      color: attachmentCount > 0 ? AppColors.primaryEmerald : Colors.amber.shade900,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        attachmentCount > 0 ? 'ثبوت / منسلک ($attachmentCount) +' : '+ ثبوت / اسکرین شاٹ',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: attachmentCount > 0 ? AppColors.primaryEmerald : Colors.amber.shade900,
+                        ),
+                      ),
+                    ),
+                    if (attachmentCount > 0 && onClearAttachments != null) ...[
+                      const SizedBox(width: 4),
+                      GestureDetector(
+                        onTap: onClearAttachments,
+                        child: Icon(Icons.close_rounded, size: 15, color: Colors.red.shade700),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),

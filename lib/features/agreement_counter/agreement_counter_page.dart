@@ -9,7 +9,6 @@ import '../stamp_agreement/stamp_studio_page.dart';
 import '../stock_inventory/stock_inventory_page.dart';
 import 'agreement_counter_controller.dart';
 import 'components/counter_app_bar_ui.dart';
-import 'components/daily_pos_summary_strip_ui.dart';
 import 'components/counter_bucket_badge_ui.dart';
 import 'components/counter_bundle_selector_ui.dart';
 import 'components/counter_canvas_viewer_ui.dart';
@@ -21,6 +20,7 @@ import 'components/counter_quick_toolbar.dart';
 import 'components/counter_scanner_bar_ui.dart';
 import 'services/counter_navigation_service.dart';
 import 'services/counter_render_service.dart';
+import 'services/counter_media_picker_service.dart';
 import 'services/counter_storage_handler_service.dart';
 
 class AgreementCounterPage extends StatefulWidget {
@@ -202,7 +202,8 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
           ),
           onReset: _c.init,
         ),
-        body: Column(
+        body: SingleChildScrollView(
+          child: Column(
           children: [
             Container(
               color: Colors.white,
@@ -210,8 +211,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const DailyPosSummaryStripUi(),
-                  CounterPendingOrdersBarUi(
+                                    CounterPendingOrdersBarUi(
                     activeOrderId: _c.activePosOrderId,
                     currentBucketValues: _c.currentFieldValues,
                     onOrderUpdatedFromPage: () {
@@ -230,8 +230,10 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                     },
                   ),
                   CounterScannerBarUi(
-                    onScanProduct: () => _scan('پروڈکٹ QR اسکین'),
                     onScanCnic: () => _scan('شناختی کارڈ اسکین'),
+                    attachmentCount: _c.customerAttachments.length,
+                    onAddAttachment: () async { final p = await CounterMediaPickerService.capturePhoto(prefixName: 'att'); if (p != null) _c.addCustomerAttachment(p); },
+                    onClearAttachments: _c.clearCustomerAttachments,
                   ),
                   CounterModuleTabsUi(
                     onOpenStampStudio: () => CounterNavigationService.openStudio(
@@ -328,7 +330,9 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
               ),
             ),
             const Divider(height: 1, color: Colors.black12),
-            Expanded(
+            SizedBox(
+              height: 580,
+              width: double.infinity,
               child: CounterCanvasViewerUi(
                 pages: _c.bundlePages,
                 pageBoundaryKeys: _canvasKeys,
@@ -337,6 +341,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
               ),
             ),
           ],
+        ),
         ),
         bottomNavigationBar: CounterPrintActionUi(
           legalPageCount: _c.legalPagesCount,
