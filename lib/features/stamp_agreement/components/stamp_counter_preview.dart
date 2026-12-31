@@ -38,52 +38,6 @@ class StampCounterPreview extends StatelessWidget {
     return TemplateService.replaceTags(rawText, fieldValues);
   }
 
-  Widget _buildAlignedRichContent(
-    String content,
-    TextStyle baseStyle,
-    List<StampSpanStyle> parsedSpans,
-  ) {
-    final lines = content.split('\n');
-    final widgets = <Widget>[];
-
-    for (final line in lines) {
-      TextAlign align = TextAlign.right;
-      String displayLine = line;
-
-      if (line.startsWith('[C]')) {
-        align = TextAlign.center;
-        displayLine = line.replaceFirst(RegExp(r'^\[C\]\s*'), '');
-      } else if (line.startsWith('[L]')) {
-        align = TextAlign.left;
-        displayLine = line.replaceFirst(RegExp(r'^\[L\]\s*'), '');
-      } else if (line.startsWith('[R]')) {
-        align = TextAlign.right;
-        displayLine = line.replaceFirst(RegExp(r'^\[R\]\s*'), '');
-      }
-
-      widgets.add(
-        SizedBox(
-          width: double.infinity,
-          child: Text.rich(
-            StampSpanParserService.buildFormattedTextSpan(
-              rawText: displayLine,
-              baseStyle: baseStyle,
-              formattingSpans: parsedSpans,
-            ),
-            textAlign: align,
-            textDirection: TextDirection.rtl,
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: widgets,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final bool isA4 = paperSize.toUpperCase() == 'A4';
@@ -157,10 +111,14 @@ class StampCounterPreview extends StatelessWidget {
                   vertical: 8.0,
                 ),
                 child: ClipRect(
-                  child: _buildAlignedRichContent(
-                    textContent,
-                    baseStyle,
-                    parsedSpans,
+                  child: Text.rich(
+                    StampSpanParserService.buildFormattedTextSpan(
+                      rawText: textContent,
+                      baseStyle: baseStyle,
+                      formattingSpans: parsedSpans,
+                    ),
+                    textAlign: TextAlign.right,
+                    textDirection: TextDirection.rtl,
                   ),
                 ),
               ),

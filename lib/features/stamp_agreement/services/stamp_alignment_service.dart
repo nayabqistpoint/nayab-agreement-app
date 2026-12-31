@@ -14,9 +14,7 @@ class StampAlignmentService {
     if (lineEnd == -1) lineEnd = text.length;
 
     final currentLine = text.substring(lineStart, lineEnd);
-    final cleanLine = currentLine
-        .replaceFirst(RegExp(r'^\[(C|L|R)\]\s*'), '')
-        .replaceFirst(RegExp(r'^[\u2003\s]+'), '');
+    final cleanLine = currentLine.replaceFirst(RegExp(r'^[\u2003\s]+'), '');
 
     String updatedLine = cleanLine;
     if (align == TextAlign.center) {
