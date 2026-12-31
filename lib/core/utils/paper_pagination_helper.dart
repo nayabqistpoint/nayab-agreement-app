@@ -33,7 +33,7 @@ class AgreementPaginationService {
       fontWeight: FontWeight.w600,
     );
 
-    final paragraphs = fullText.split('\n');
+    final paragraphs = fullText.trimRight().split('\n');
     final List<String> pages = [];
     StringBuffer currentPageBuffer = StringBuffer();
     double currentHeight = 0.0;

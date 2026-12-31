@@ -1,11 +1,9 @@
 import 'overlay_box_model.dart';
-
 enum DocumentMode {
   stampOverlay,
   formFiller,
   plainDocument,
 }
-
 class DocumentTemplateModel {
   final String id;
   final String title;
@@ -23,7 +21,7 @@ class DocumentTemplateModel {
   final List<OverlayBoxModel> floatingBoxes;
   final List<String> fields;
   final List<String> pages;
-
+  final List<Map<String, dynamic>> formattingSpans;
   DocumentTemplateModel({
     required this.id,
     required this.title,
@@ -41,15 +39,14 @@ class DocumentTemplateModel {
     this.floatingBoxes = const [],
     this.fields = const [],
     this.pages = const [],
+    this.formattingSpans = const [],
   });
-
   factory DocumentTemplateModel.fromMap(Map<dynamic, dynamic> map) {
     final modeStr = map['mode']?.toString() ?? 'stampOverlay';
     final parsedMode = DocumentMode.values.firstWhere(
       (e) => e.name == modeStr,
       orElse: () => DocumentMode.stampOverlay,
     );
-
     final rawBoxes = map['floatingBoxes'];
     final List<OverlayBoxModel> parsedBoxes = [];
     if (rawBoxes is List) {
@@ -59,19 +56,22 @@ class DocumentTemplateModel {
         }
       }
     }
-
     final rawFields = map['fields'];
     final List<String> parsedFields = rawFields is List
         ? rawFields.map((e) => e.toString()).toList()
         : [];
-
     final rawPages = map['pages'];
     final List<String> parsedPages = rawPages is List
         ? rawPages.map((e) => e.toString()).toList()
         : [];
-
+    final rawSpans = map['formattingSpans'];
+    final List<Map<String, dynamic>> parsedSpans = [];
+    if (rawSpans is List) {
+      for (final s in rawSpans) {
+        if (s is Map) parsedSpans.add(Map<String, dynamic>.from(s));
+      }
+    }
     final double baseBottom = (map['bottomMargin'] as num?)?.toDouble() ?? 270.0;
-
     return DocumentTemplateModel(
       id: map['id']?.toString() ?? map['title']?.toString() ?? '',
       title: map['title']?.toString() ?? '',
@@ -89,9 +89,9 @@ class DocumentTemplateModel {
       floatingBoxes: parsedBoxes,
       fields: parsedFields,
       pages: parsedPages,
+      formattingSpans: parsedSpans,
     );
   }
-
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -110,6 +110,7 @@ class DocumentTemplateModel {
       'floatingBoxes': floatingBoxes.map((b) => b.toMap()).toList(),
       'fields': fields,
       'pages': pages,
+      'formattingSpans': formattingSpans,
     };
   }
 }

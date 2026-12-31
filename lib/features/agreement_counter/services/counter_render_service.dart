@@ -61,7 +61,7 @@ class CounterRenderService {
           build: (pw.Context context) {
             return pw.FullPage(
               ignoreMargins: true,
-              child: pw.Image(pdfImage, fit: pw.BoxFit.fill),
+              child: pw.Image(pdfImage, fit: pw.BoxFit.contain),
             );
           },
         ),

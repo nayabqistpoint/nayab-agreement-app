@@ -8,6 +8,7 @@ class StampDraggableBoxUi extends StatefulWidget {
   final VoidCallback onSelect;
   final Function(double dx, double dy) onDrag;
   final Function(double newWidth)? onResizeWidth;
+  final Function(double newHeight)? onResizeHeight;
   final Function(String newText)? onTextEdited;
 
   const StampDraggableBoxUi({
@@ -17,6 +18,7 @@ class StampDraggableBoxUi extends StatefulWidget {
     required this.onSelect,
     required this.onDrag,
     this.onResizeWidth,
+    this.onResizeHeight,
     this.onTextEdited,
   });
 
@@ -95,12 +97,12 @@ class _StampDraggableBoxUiState extends State<StampDraggableBoxUi> {
         widget.isSelected && (f.isStaticText || _isEmptyTemplateTag);
 
     final Color textColor =
-        isTag ? Colors.blue.shade900 : AppColors.primaryEmerald;
+        isTag ? const Color(0xFF0B3B8C) : AppColors.deepForestEmerald;
 
     final textStyle = TextStyle(
       fontFamily: f.fontType.isNotEmpty ? f.fontType : 'JameelNoori',
       fontSize: f.fontSize,
-      fontWeight: (f.isBold || isTag) ? FontWeight.bold : FontWeight.normal,
+      fontWeight: FontWeight.w900,
       decoration: f.isUnderline ? TextDecoration.underline : TextDecoration.none,
       decorationThickness: f.isBold ? 2.5 : 1.2,
       color: textColor,
@@ -126,6 +128,7 @@ class _StampDraggableBoxUiState extends State<StampDraggableBoxUi> {
               widget.onDrag(details.delta.dx, details.delta.dy),
           child: Container(
             width: f.width.clamp(60.0, 520.0),
+            constraints: BoxConstraints(minHeight: f.height.clamp(28.0, 420.0)),
             padding: EdgeInsets.symmetric(
               horizontal: (widget.isSelected || isTag) ? 6 : 4,
               vertical: (widget.isSelected || isTag) ? 3 : 2,
@@ -144,7 +147,10 @@ class _StampDraggableBoxUiState extends State<StampDraggableBoxUi> {
                 width: widget.isSelected ? 1.8 : 1.0,
               ),
             ),
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 if (widget.isSelected)
@@ -228,6 +234,8 @@ class _StampDraggableBoxUiState extends State<StampDraggableBoxUi> {
                       color: AppColors.primaryEmerald,
                     ),
                   ),
+              ],
+            ),
               ],
             ),
           ),

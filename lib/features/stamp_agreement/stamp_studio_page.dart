@@ -90,8 +90,16 @@ class _StampStudioPageState extends State<StampStudioPage> {
               ),
             ),
             StampEditingToolbarUi(
-              isOverlayActive: _controller.isOverlayPlacementActive,
-              onToggleOverlayMode: _controller.toggleOverlayPlacementMode,
+              onToggleBold: () {
+                _syncSelection();
+                StampTextFormatService.insertFormatting(_controller.bodyController, 'b');
+                _controller.notify();
+              },
+              onToggleUnderline: () {
+                _syncSelection();
+                StampTextFormatService.insertFormatting(_controller.bodyController, 'u');
+                _controller.notify();
+              },
               onAlignRight: () {
                 _syncSelection();
                 StampAlignmentService.alignLine(

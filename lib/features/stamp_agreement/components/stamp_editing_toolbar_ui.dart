@@ -6,8 +6,8 @@ class StampEditingToolbarUi extends StatelessWidget {
   final VoidCallback onAlignCenter;
   final VoidCallback onAlignLeft;
   final VoidCallback onInsertBullet;
-  final VoidCallback onToggleOverlayMode;
-  final bool isOverlayActive;
+  final VoidCallback onToggleBold;
+  final VoidCallback onToggleUnderline;
 
   const StampEditingToolbarUi({
     super.key,
@@ -15,30 +15,30 @@ class StampEditingToolbarUi extends StatelessWidget {
     required this.onAlignCenter,
     required this.onAlignLeft,
     required this.onInsertBullet,
-    required this.onToggleOverlayMode,
-    this.isOverlayActive = false,
+    required this.onToggleBold,
+    required this.onToggleUnderline,
   });
 
   Widget _buildButton({
-    required IconData icon,
+    required Widget child,
     required String tooltip,
     required VoidCallback onTap,
-    Color? color,
+    Color? bgColor,
   }) {
     return Tooltip(
       message: tooltip,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(6),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-          margin: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
           decoration: BoxDecoration(
-            color: Colors.grey.shade100,
+            color: bgColor ?? Colors.grey.shade100,
             border: Border.all(color: Colors.grey.shade300),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(6),
           ),
-          child: Icon(icon, size: 17, color: color ?? Colors.blueGrey.shade800),
+          child: child,
         ),
       ),
     );
@@ -48,7 +48,7 @@ class StampEditingToolbarUi extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(
@@ -65,71 +65,60 @@ class StampEditingToolbarUi extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: 4),
               child: Text(
                 'الائنمنٹ:',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black54),
               ),
             ),
             _buildButton(
-              icon: Icons.format_align_right,
+              child: Icon(Icons.format_align_right, size: 19, color: Colors.blueGrey.shade800),
               tooltip: 'دائیں طرف (عام اردو)',
               onTap: onAlignRight,
             ),
             _buildButton(
-              icon: Icons.format_align_center,
+              child: Icon(Icons.format_align_center, size: 19, color: Colors.blueGrey.shade800),
               tooltip: 'درمیان میں (سینٹر)',
               onTap: onAlignCenter,
             ),
             _buildButton(
-              icon: Icons.format_align_left,
+              child: Icon(Icons.format_align_left, size: 19, color: Colors.blueGrey.shade800),
               tooltip: 'بائیں طرف (دستخط/تاریخ)',
               onTap: onAlignLeft,
             ),
             const SizedBox(width: 8),
-            Container(height: 18, width: 1, color: Colors.grey.shade300),
+            Container(height: 20, width: 1, color: Colors.grey.shade300),
             const SizedBox(width: 8),
             _buildButton(
-              icon: Icons.stars_rounded,
+              child: Icon(Icons.stars_rounded, size: 19, color: Colors.amber.shade900),
               tooltip: 'شرائط کیلئے سٹار بلٹ پوائنٹ (❖)',
               onTap: onInsertBullet,
-              color: Colors.amber.shade900,
             ),
             const SizedBox(width: 8),
-            Container(height: 18, width: 1, color: Colors.grey.shade300),
+            Container(height: 20, width: 1, color: Colors.grey.shade300),
             const SizedBox(width: 8),
-            // اسٹار بٹن کے بالکل ساتھ آزاد اوورلے تحریر کا بٹن
-            Tooltip(
-              message: 'اسٹامپ مونوگرام یا کسی بھی جگہ آزاد تحریر لگائیں',
-              child: InkWell(
-                onTap: onToggleOverlayMode,
-                borderRadius: BorderRadius.circular(4),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: isOverlayActive ? AppColors.primaryEmerald : const Color(0xFFF0FDF4),
-                    border: Border.all(
-                      color: isOverlayActive ? AppColors.primaryEmerald : const Color(0xFF86EFAC),
-                      width: 1.2,
-                    ),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.text_fields,
-                        size: 15,
-                        color: isOverlayActive ? Colors.white : AppColors.primaryEmerald,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        isOverlayActive ? 'کلک کر کے لگائیں' : 'اوورلے تحریر',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: isOverlayActive ? Colors.white : AppColors.primaryEmerald,
-                        ),
-                      ),
-                    ],
-                  ),
+            _buildButton(
+              bgColor: const Color(0xFFE0F2F1),
+              tooltip: 'منتخب تحریر یا ٹیگ کو بولڈ کریں (Bold)',
+              onTap: onToggleBold,
+              child: const Text(
+                'B',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.primaryEmerald,
+                ),
+              ),
+            ),
+            _buildButton(
+              bgColor: const Color(0xFFE0F2F1),
+              tooltip: 'منتخب تحریر یا ٹیگ کو انڈر لائن کریں (Underline)',
+              onTap: onToggleUnderline,
+              child: const Text(
+                'U',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  decoration: TextDecoration.underline,
+                  decorationThickness: 2.0,
+                  color: AppColors.primaryEmerald,
                 ),
               ),
             ),

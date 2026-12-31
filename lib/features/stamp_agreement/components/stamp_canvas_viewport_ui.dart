@@ -34,7 +34,7 @@ class StampCanvasViewportUi extends StatelessWidget {
               final bg = (i < cached.length) ? cached[i] : null;
               final isFirst = i == 0;
               final scaledTop = isFirst ? controller.topMargin : controller.subsequentTopMargin;
-              final scaledBot = controller.bottomMargin;
+              final scaledBot = isFirst ? controller.bottomMargin : controller.subsequentBottomMargin;
               final scaledSide = controller.sideMargin;
 
               return Padding(
@@ -55,11 +55,11 @@ class StampCanvasViewportUi extends StatelessWidget {
                   bodyController: controller.bodyController,
                   onModified: onStateChange,
                   onTopDrag: (dy) {
-                    controller.updateMargins(top: controller.topMargin + dy);
+                    if (isFirst) { controller.updateMargins(top: controller.topMargin + dy); } else { controller.updateMargins(subTop: controller.subsequentTopMargin + dy); }
                     onStateChange();
                   },
                   onBottomDrag: (dy) {
-                    controller.updateMargins(bottom: controller.bottomMargin - dy);
+                    if (isFirst) { controller.updateMargins(bottom: controller.bottomMargin - dy); } else { controller.updateMargins(subBottom: controller.subsequentBottomMargin - dy); }
                     onStateChange();
                   },
                   onSideDrag: (dx) {

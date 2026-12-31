@@ -63,6 +63,8 @@ class DynamicBucketFieldListUi extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 10.0),
           child: TextField(
             controller: ctrl,
+            autocorrect: false,
+            enableSuggestions: false,
             textAlign: TextAlign.right,
             onChanged: (_) => onFieldChanged(),
             style: const TextStyle(fontSize: 16),

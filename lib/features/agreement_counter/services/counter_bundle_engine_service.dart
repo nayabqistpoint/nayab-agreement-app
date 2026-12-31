@@ -101,7 +101,7 @@ class CounterBundleEngineService {
       final double docBottom =
           (doc.bottomMargin > 10) ? doc.bottomMargin : fallbackBottom;
       final double docSubBottom =
-          (doc.subsequentBottomMargin > 10) ? doc.subsequentBottomMargin : 65.0;
+          (doc.subsequentBottomMargin > 10) ? doc.subsequentBottomMargin : docBottom;
       final double docSide =
           (doc.sideMargin > 10) ? doc.sideMargin : fallbackSide;
 

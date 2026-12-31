@@ -94,7 +94,7 @@ class _PdfDraggableBoxUiState extends State<PdfDraggableBoxUi> {
         widget.isSelected && (f.isStaticText || _isEmptyTemplateTag);
 
     final Color textColor =
-        isTag ? Colors.blue.shade900 : AppColors.primaryEmerald;
+        isTag ? const Color(0xFF0B3B8C) : AppColors.deepForestEmerald;
 
     final textStyle = TextStyle(
       fontFamily: f.fontType.isNotEmpty ? f.fontType : 'JameelNoori',
@@ -158,7 +158,7 @@ class _PdfDraggableBoxUiState extends State<PdfDraggableBoxUi> {
                         widget.onDrag(d.delta.dx, 0);
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                         decoration: BoxDecoration(
                           color: Colors.amber.shade700,
                           borderRadius: BorderRadius.circular(4),

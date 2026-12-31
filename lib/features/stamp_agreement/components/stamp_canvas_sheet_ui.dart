@@ -145,6 +145,8 @@ class StampCanvasSheetUi extends StatelessWidget {
                       child: isFirstPage
                           ? TextField(
                               controller: bodyController,
+                              autocorrect: false,
+                              enableSuggestions: false,
                               maxLines: null,
                               expands: true,
                               scrollPhysics:
@@ -212,6 +214,7 @@ class StampCanvasSheetUi extends StatelessWidget {
                     onSelectField: controller.selectOverlayField,
                     onDragField: controller.updateOverlayFieldPosition,
                     onResizeFieldWidth: controller.updateOverlayFieldWidth,
+                    onResizeFieldHeight: controller.updateOverlayFieldHeight,
                     onDeleteField: controller.removeOverlayField,
                     onFontSizeChange: controller.updateOverlayFieldFontSize,
                     onToggleBold: controller.toggleOverlayBold,

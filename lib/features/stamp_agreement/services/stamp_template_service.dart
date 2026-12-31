@@ -4,7 +4,6 @@ import '../../../core/utils/paper_pagination_helper.dart';
 import '../models/stamp_overlay_field_model.dart';
 import 'stamp_payload_builder.dart';
 import 'stamp_storage_handler_service.dart';
-
 class StampTemplateService {
   static ({
     String title,
@@ -19,6 +18,7 @@ class StampTemplateService {
     String? fileName,
     Uint8List? pdfBytes,
     List<StampOverlayFieldModel> overlayFields,
+    List<Map<String, dynamic>> formattingSpans,
   })? load(String title) {
     final doc = StampStorageHandlerService.fetchTemplate(title);
     if (doc == null) return null;
@@ -37,6 +37,8 @@ class StampTemplateService {
         x: b.x,
         y: b.y,
         width: b.width > 30 ? b.width : 180.0,
+        height: b.height > 20 ? b.height : 42.0,
+        pageIndex: b.pageIndex,
         fontSize: b.fontSize,
         isBold: b.isBold,
         isUnderline: b.isUnderline,
@@ -56,9 +58,9 @@ class StampTemplateService {
       fileName: doc.stampFileName,
       pdfBytes: bytes,
       overlayFields: fields,
+      formattingSpans: doc.formattingSpans,
     );
   }
-
   static List<String> paginate({
     required String text,
     required double fontSize,
@@ -80,7 +82,6 @@ class StampTemplateService {
       paperSize: paperSize,
     );
   }
-
   static Future<bool> save({
     required String title,
     required String content,
@@ -95,6 +96,7 @@ class StampTemplateService {
     required String? fileName,
     required List<String> pages,
     required List<StampOverlayFieldModel> overlayFields,
+    List<Map<String, dynamic>> formattingSpans = const [],
   }) async {
     if (title.trim().isEmpty) return false;
     final b64 = pdfBytes != null ? base64Encode(pdfBytes) : null;
@@ -112,6 +114,7 @@ class StampTemplateService {
       stampFileName: fileName,
       pages: pages,
       overlayFields: overlayFields,
+      formattingSpans: formattingSpans,
     );
     await StampStorageHandlerService.saveTemplate(payload);
     return true;

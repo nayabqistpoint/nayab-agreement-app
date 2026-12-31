@@ -20,14 +20,17 @@ class TemplateService {
 
   static Map<String, String> get presetTemplates => defaultPresets;
 
-  /// تمام ٹیگز کو الگ الگ بغیر لالچ (Non-Greedy) کے نکالتا ہے چاہے اکٹھے جڑے ہوں
+  static final RegExp _mathExprRegex = RegExp(r'^(.+?)\s*([\+\-\*\/×٭∗])\s*(\d+(?:\.\d+)?)$');
+
   static List<String> extractFields(String template) {
     if (template.isEmpty) return [];
     final regex = RegExp(r'\{\{([^{}]+?)\}\}');
     final matches = regex.allMatches(template);
     final Set<String> uniqueKeys = {};
     for (final m in matches) {
-      final key = m.group(1)!.trim();
+      final rawKey = m.group(1)!.trim();
+      final mathMatch = _mathExprRegex.firstMatch(rawKey);
+      final key = mathMatch != null ? mathMatch.group(1)!.trim() : rawKey;
       if (key.isNotEmpty) {
         uniqueKeys.add(key);
       }
@@ -35,36 +38,46 @@ class TemplateService {
     return uniqueKeys.toList();
   }
 
-  /// ٹیگز کو ویلیوز سے بدلتا ہے اور آگے موجود انڈر سکور/ڈیش کی لکیروں کو سمارٹ انداز میں ایڈجسٹ کرتا ہے
   static String replaceTags(String template, Map<String, String> values) {
     if (template.isEmpty) return '';
-
-    // ریجیکس: ٹیگ اور اس کے فوری بعد جڑی ہوئی انڈر سکور یا ڈیش کی لکیریں
-    final combinedRegex = RegExp(r'\{\{([^{}]+?)\}\}([_\-\s]*)');
-
-    return template.replaceAllMapped(combinedRegex, (match) {
-      final key = match.group(1)!.trim();
-      final trailingDashes = match.group(2) ?? '';
-      final val = values[key]?.trim() ?? '';
-
-      // اگر گاہک کا ڈیٹا موجود نہیں ہے تو معیاری خالی لکیر برقرار رکھیں
-      if (val.isEmpty) {
-        if (trailingDashes.isNotEmpty) {
-          return '__________$trailingDashes';
+    final tagRegex = RegExp(r'\{\{([^{}]+?)\}\}');
+    final replaced = template.replaceAllMapped(tagRegex, (match) {
+      final rawKey = match.group(1)!.trim();
+      final mathMatch = _mathExprRegex.firstMatch(rawKey);
+      if (mathMatch != null) {
+        final baseKey = mathMatch.group(1)!.trim();
+        final op = mathMatch.group(2)!;
+        final operand = double.tryParse(mathMatch.group(3)!) ?? 0;
+        final rawVal = values[baseKey]?.replaceAll(',', '').trim() ?? '';
+        final numVal = double.tryParse(rawVal);
+        if (numVal == null) return ' __________ ';
+        double result = numVal;
+        switch (op) {
+          case '+':
+            result = numVal + operand;
+            break;
+          case '-':
+            result = numVal - operand;
+            break;
+          case '*':
+          case '×':
+          case '٭':
+          case '∗':
+            result = numVal * operand;
+            break;
+          case '/':
+            if (operand != 0) result = numVal / operand;
+            break;
         }
-        return '__________';
+        final formatted = result == result.roundToDouble()
+            ? result.round().toString()
+            : result.toStringAsFixed(2);
+        return ' $formatted ';
       }
-
-      // اگر گاہک کا ڈیٹا موجود ہے اور آگے لکیریں کھینچی گئی تھیں
-      if (trailingDashes.isNotEmpty) {
-        final dashCount = trailingDashes.length;
-        // جتنا لمبا ڈیٹا ہے اتنی لکیریں کم کر دیں تاکہ اگلی عبارت اپنی جگہ سے نہ ہلے
-        final remainingDashesCount = (dashCount - val.length).clamp(0, dashCount);
-        final remainingDashes = trailingDashes.substring(0, remainingDashesCount);
-        return '$val$remainingDashes';
-      }
-
-      return val;
+      final val = values[rawKey]?.trim() ?? '';
+      if (val.isEmpty) return ' __________ ';
+      return ' $val ';
     });
+    return replaced.replaceAll(RegExp(r' {2,}'), ' ');
   }
 }

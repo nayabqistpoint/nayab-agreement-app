@@ -3,7 +3,6 @@ import '../../../core/models/overlay_box_model.dart';
 import '../../../core/time/time_status_service.dart';
 import '../../../core/utils/tag_extraction_helper.dart';
 import '../models/stamp_overlay_field_model.dart';
-
 class StampPayloadBuilder {
   static Map<String, dynamic> build({
     required String title,
@@ -19,6 +18,7 @@ class StampPayloadBuilder {
     required String? stampFileName,
     required List<String> pages,
     required List<StampOverlayFieldModel> overlayFields,
+    List<Map<String, dynamic>> formattingSpans = const [],
   }) {
     final now = TimeStatusService.nowUtcIso();
     final List<OverlayBoxModel> floatingBoxes = overlayFields.map((f) {
@@ -28,7 +28,7 @@ class StampPayloadBuilder {
         x: f.x,
         y: f.y,
         width: f.width,
-        height: 35.0,
+        height: f.height,
         pageIndex: f.pageIndex,
         fontSize: f.fontSize,
         isBold: f.isBold,
@@ -36,7 +36,6 @@ class StampPayloadBuilder {
         isMultiLine: false,
       );
     }).toList();
-
     final Set<String> allExtractedFields = {};
     for (final tag in TemplateService.extractFields(content)) {
       allExtractedFields.add(tag);
@@ -50,7 +49,6 @@ class StampPayloadBuilder {
         }
       }
     }
-
     final doc = DocumentTemplateModel(
       id: title.trim(),
       title: title.trim(),
@@ -68,8 +66,8 @@ class StampPayloadBuilder {
       floatingBoxes: floatingBoxes,
       fields: allExtractedFields.toList(),
       pages: pages,
+      formattingSpans: formattingSpans,
     );
-
     final map = doc.toMap();
     map['isSynced'] = false;
     map['updatedAt'] = now;

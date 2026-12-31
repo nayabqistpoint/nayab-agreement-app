@@ -16,6 +16,7 @@ class StampOverlayCanvasLayerUi extends StatelessWidget {
   final Function(String id) onSelectField;
   final Function(String id, double dx, double dy) onDragField;
   final Function(String id, double newWidth) onResizeFieldWidth;
+  final Function(String id, double newHeight)? onResizeFieldHeight;
   final Function(String id) onDeleteField;
   final Function(String id, double newSize) onFontSizeChange;
   final Function(String id) onToggleBold;
@@ -37,6 +38,7 @@ class StampOverlayCanvasLayerUi extends StatelessWidget {
     required this.onSelectField,
     required this.onDragField,
     required this.onResizeFieldWidth,
+    this.onResizeFieldHeight,
     required this.onDeleteField,
     required this.onFontSizeChange,
     required this.onToggleBold,
@@ -129,6 +131,7 @@ class StampOverlayCanvasLayerUi extends StatelessWidget {
               onSelect: () => onSelectField(f.id),
               onDrag: (dx, dy) => onDragField(f.id, dx, dy),
               onResizeWidth: (newW) => onResizeFieldWidth(f.id, newW),
+              onResizeHeight: (newH) => onResizeFieldHeight?.call(f.id, newH),
               onTextEdited: (newText) => onTextEdited(f.id, newText),
             ),
           ),

@@ -1,3 +1,4 @@
+import 'models/stamp_span_style_model.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'models/stamp_overlay_field_model.dart';
@@ -76,6 +77,7 @@ class StampStudioController extends ChangeNotifier {
     overlayFields.clear();
     overlayFields.addAll(data.overlayFields);
     StampBoxStyleService.syncFromFields(overlayFields);
+    bodyController.formattingSpans = data.formattingSpans.map((e) => StampSpanStyle.fromJson(e)).toList();
     if (data.pdfBytes != null) {
       pdfService.setLoadedPdf(data.pdfBytes!, data.fileName);
       await pdfService.renderPages(data.pdfBytes!);
@@ -196,6 +198,13 @@ class StampStudioController extends ChangeNotifier {
     }
   }
 
+  void updateOverlayFieldHeight(String id, double newHeight) {
+    final idx = overlayFields.indexWhere((f) => f.id == id);
+    if (idx != -1) {
+      overlayFields[idx].height = newHeight.clamp(28.0, 420.0);
+      notifyListeners();
+    }
+  }
   void updateOverlayFieldWidth(String id, double newWidth) {
     final idx = overlayFields.indexWhere((f) => f.id == id);
     if (idx != -1) {
@@ -285,6 +294,7 @@ class StampStudioController extends ChangeNotifier {
         fileName: pdfService.loadedPdfFileName,
         pages: paginateText(),
         overlayFields: overlayFields,
+        formattingSpans: bodyController.formattingSpans.map((s) => s.toJson()).toList(),
       );
 
   @override
