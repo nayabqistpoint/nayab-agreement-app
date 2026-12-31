@@ -52,7 +52,7 @@ class StampPayloadBuilder {
     final doc = DocumentTemplateModel(
       id: title.trim(),
       title: title.trim(),
-      content: content.trim(),
+      content: content.trimRight(),
       mode: DocumentMode.stampOverlay,
       paperSize: paperSize,
       topMargin: topMargin,

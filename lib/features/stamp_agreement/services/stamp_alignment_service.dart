@@ -1,46 +1,38 @@
 import 'package:flutter/material.dart';
-import 'stamp_paragraph_service.dart';
 
 class StampAlignmentService {
-  static void insertEmSpace(TextEditingController controller) {
-    final sel = controller.selection;
-    final int start = sel.start.clamp(0, controller.text.length);
-    final int end = sel.end.clamp(0, controller.text.length);
-
-    const emSpace = '\u2003\u2003';
-    final currentText = controller.text;
-
-    final newText = currentText.replaceRange(start, end, emSpace);
-    controller.value = TextEditingValue(
-      text: newText,
-      selection: TextSelection.collapsed(offset: start + emSpace.length),
-    );
-  }
-
-  static void alignLine(TextEditingController controller, TextAlign alignment) {
-    final sel = controller.selection;
-    final int cursorPos = sel.start < 0 ? controller.text.length : sel.start;
+  static void alignLine(TextEditingController controller, TextAlign align) {
     final text = controller.text;
+    if (text.isEmpty) return;
 
-    final lineInfo = StampParagraphService.getLineAtCursor(text, cursorPos);
-    var line = lineInfo.currentLine;
+    final sel = controller.selection;
+    final cursor = sel.baseOffset < 0 ? text.length : sel.baseOffset.clamp(0, text.length);
 
-    line = line.replaceFirst(RegExp(r'^[\u2003\s]+'), '');
-    line = line.replaceAll(RegExp(r'^\[(C|L|R)\]'), '');
+    int lineStart = text.lastIndexOf('\n', cursor > 0 ? cursor - 1 : 0);
+    lineStart = lineStart == -1 ? 0 : lineStart + 1;
+    int lineEnd = text.indexOf('\n', cursor);
+    if (lineEnd == -1) lineEnd = text.length;
 
-    String updatedLine;
-    if (alignment == TextAlign.center) {
-      updatedLine = '\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003$line';
-    } else if (alignment == TextAlign.left) {
-      updatedLine = '\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003\u2003$line';
-    } else {
-      updatedLine = line;
+    final currentLine = text.substring(lineStart, lineEnd);
+    final cleanLine = currentLine
+        .replaceFirst(RegExp(r'^\[(C|L|R)\]\s*'), '')
+        .replaceFirst(RegExp(r'^[\u2003\s]+'), '');
+
+    String updatedLine = cleanLine;
+    if (align == TextAlign.center) {
+      final pad = ((38 - cleanLine.length) / 2).round().clamp(4, 24);
+      updatedLine = ('\u2003' * pad) + cleanLine;
+    } else if (align == TextAlign.left) {
+      final pad = (38 - cleanLine.length).clamp(8, 30);
+      updatedLine = ('\u2003' * pad) + cleanLine;
     }
 
-    final newFullText = text.replaceRange(lineInfo.lineStart, lineInfo.lineEnd, updatedLine);
+    final newText = text.replaceRange(lineStart, lineEnd, updatedLine);
+    final newCursor = (lineStart + updatedLine.length).clamp(0, newText.length);
+
     controller.value = TextEditingValue(
-      text: newFullText,
-      selection: TextSelection.collapsed(offset: lineInfo.lineStart + updatedLine.length),
+      text: newText,
+      selection: TextSelection.collapsed(offset: newCursor),
     );
   }
 }

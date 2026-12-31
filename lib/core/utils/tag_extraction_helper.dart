@@ -78,6 +78,6 @@ class TemplateService {
       if (val.isEmpty) return ' __________ ';
       return ' $val ';
     });
-    return replaced.replaceAll(RegExp(r' {2,}'), ' ');
+    return replaced.replaceAll(RegExp(r'[^\S\r\n\u2003]{2,}'), ' ');
   }
 }

@@ -79,6 +79,7 @@ class CounterCanvasViewerUi extends StatelessWidget {
                                   paperSize: page.originalPaperSize,
                                   floatingBoxes: page.floatingBoxes,
                                   fieldValues: page.fieldValues,
+                                  formattingSpans: page.formattingSpans,
                                 ),
                         ),
                       );
