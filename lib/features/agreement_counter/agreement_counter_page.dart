@@ -8,6 +8,8 @@ import '../pos_remote_control/pos_remote_page.dart';
 import '../stamp_agreement/stamp_studio_page.dart';
 import '../stock_inventory/stock_inventory_page.dart';
 import 'agreement_counter_controller.dart';
+import 'cnic_studio_page.dart';
+import 'models/cnic_card_slot_model.dart';
 import 'components/counter_app_bar_ui.dart';
 import 'components/counter_bucket_badge_ui.dart';
 import 'components/counter_bundle_selector_ui.dart';
@@ -240,10 +242,6 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                       context,
                       const StampStudioPage(),
                     ).then((_) => _c.init()),
-                    onOpenPdfEditor: () =>
-                        CounterNavigationService.openPdfEditor(
-                      context,
-                    ).then((_) => _c.init()),
                   ),
                   CounterBundleSelectorUi(
                     availableTemplates: _c.availableTemplates,
@@ -253,9 +251,53 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                     onToggleTemplate: _c.toggleTemplateSelection,
                     onSelectAll: _c.selectAllTemplates,
                     onClearAll: _c.clearAllSelectedTemplates,
-                    onOpenSingleEditor: (t) =>
-                        CounterNavigationService.openEditor(context, t)
-                            .then((_) => _c.init()),
+                    onOpenSingleEditor: (t) async {
+                      if (t == 'شناختی کارڈ کاپی (CNIC A4)') {
+                        final res = await Navigator.push<CnicStudioResult>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CnicStudioPage(
+                              initialHeader: _c.customCnicHeader ?? 'نایاب قسط پوائنٹ — تصدیق شدہ شناختی کارڈ ریکارڈ',
+                              initialFooter: _c.customCnicFooter ?? 'دستخط / انگوٹھا خریدار: ______________________        دستخط / انگوٹھا ضامن: ______________________',
+                              initialShowFooter: _c.customCnicShowFooter,
+                              initialCards: (_c.customCnicCards != null && _c.customCnicCards!.isNotEmpty) ? _c.customCnicCards! : [
+                                CnicCardSlotModel(
+                                  id: 'cust',
+                                  title: '1. خریدار (کسٹمر) شناختی کارڈ',
+                                  name: _c.currentFieldValues['کسٹمر کا نام'] ?? '',
+                                  cnic: _c.currentFieldValues['شناختی کارڈ'] ?? '',
+                                  frontUrl: _c.currentFieldValues['_customerCnicFrontUrl'],
+                                  backUrl: _c.currentFieldValues['_customerCnicBackUrl'],
+                                ),
+                                CnicCardSlotModel(
+                                  id: 'guar',
+                                  title: '2. ضامن (Guarantor) شناختی کارڈ',
+                                  name: _c.currentFieldValues['ضامن کا نام'] ?? '',
+                                  cnic: _c.currentFieldValues['ضامن شناختی کارڈ'] ?? '',
+                                  frontUrl: _c.currentFieldValues['_guarantorCnicFrontUrl'],
+                                  backUrl: _c.currentFieldValues['_guarantorCnicBackUrl'],
+                                ),
+                                CnicCardSlotModel(
+                                  id: 'w1',
+                                  title: '3. گواہ / اضافی شناختی کارڈ',
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                        if (res != null && mounted) {
+                          _c.applyCustomCnicStudio(
+                            header: res.headerTitle,
+                            footer: res.footerText,
+                            showFooter: res.showFooter,
+                            cards: res.cards,
+                          );
+                        }
+                        return;
+                      }
+                      CounterNavigationService.openEditor(context, t)
+                          .then((_) => _c.init());
+                    },
                     onDeleteTemplate: _handleDeleteTemplate,
                     onAttachStampToTemplate: _c.attachStampToTemplate,
                   ),
@@ -337,8 +379,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                 pages: _c.bundlePages,
                 pageBoundaryKeys: _canvasKeys,
                 isLoading: _c.isRenderingStamp,
-                fontSize: _c.fontSize,
-              ),
+                fontSize: _c.fontSize, customCnicHeader: _c.customCnicHeader, customCnicFooter: _c.customCnicFooter, customCnicShowFooter: _c.customCnicShowFooter, customCnicCards: _c.customCnicCards, ),
             ),
           ],
         ),

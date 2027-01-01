@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
-import '../../../../core/models/document_template_model.dart';
-import '../../pdf_editor/components/pdf_form_counter_preview.dart';
 import '../../stamp_agreement/components/stamp_counter_preview.dart';
 import '../services/counter_bundle_engine_service.dart';
 import 'attachment_a4_sheet_ui.dart';
 import 'cnic_copy_a4_sheet_ui.dart';
+import '../models/cnic_card_slot_model.dart';
 
 class CounterCanvasViewerUi extends StatelessWidget {
   final bool isLoading;
   final List<BundlePageMeta> pages;
   final List<GlobalKey> pageBoundaryKeys;
   final double fontSize;
+  final String? customCnicHeader;
+  final String? customCnicFooter;
+  final bool customCnicShowFooter;
+  final List<CnicCardSlotModel>? customCnicCards;
 
   const CounterCanvasViewerUi({
     super.key,
@@ -18,6 +21,10 @@ class CounterCanvasViewerUi extends StatelessWidget {
     required this.pages,
     required this.pageBoundaryKeys,
     required this.fontSize,
+    this.customCnicHeader,
+    this.customCnicFooter,
+    this.customCnicShowFooter = true,
+    this.customCnicCards,
   });
 
   @override
@@ -52,8 +59,6 @@ class CounterCanvasViewerUi extends StatelessWidget {
                   child: Column(
                     children: List.generate(pages.length, (i) {
                       final page = pages[i];
-                      final bool isFormFiller =
-                          page.mode == DocumentMode.formFiller;
 
                       return RepaintBoundary(
                         key: (i < pageBoundaryKeys.length)
@@ -61,14 +66,7 @@ class CounterCanvasViewerUi extends StatelessWidget {
                             : null,
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 20.0),
-                          child: page.text.startsWith('__ATTACHMENT_A4_SHEET__:') ? (() { final parts = page.text.substring('__ATTACHMENT_A4_SHEET__:'.length).split('|'); return AttachmentA4SheetUi(imagePath: parts.isNotEmpty ? parts[0] : '', attachmentIndex: parts.length > 1 ? (int.tryParse(parts[1]) ?? 1) : 1, totalAttachments: parts.length > 2 ? (int.tryParse(parts[2]) ?? 1) : 1, fieldValues: page.fieldValues); })() : page.text == '__CNIC_A4_SHEET__' ? CnicCopyA4SheetUi(fieldValues: page.fieldValues) : isFormFiller
-                              ? PdfFormCounterPreview(
-                                  bgImage: page.stampBg,
-                                  paperSize: page.originalPaperSize,
-                                  floatingBoxes: page.floatingBoxes,
-                                  fieldValues: page.fieldValues,
-                                )
-                              : StampCounterPreview(
+                          child: page.text.startsWith('__ATTACHMENT_A4_SHEET__:') ? (() { final parts = page.text.substring('__ATTACHMENT_A4_SHEET__:'.length).split('|'); return AttachmentA4SheetUi(imagePath: parts.isNotEmpty ? parts[0] : '', attachmentIndex: parts.length > 1 ? (int.tryParse(parts[1]) ?? 1) : 1, totalAttachments: parts.length > 2 ? (int.tryParse(parts[2]) ?? 1) : 1, fieldValues: page.fieldValues); })() : page.text == '__CNIC_A4_SHEET__' ? CnicCopyA4SheetUi(fieldValues: page.fieldValues, headerTitle: customCnicHeader, footerText: customCnicFooter, showFooter: customCnicShowFooter, customCards: customCnicCards) : StampCounterPreview(
                                   topMargin: page.topMargin,
                                   bottomMargin: page.bottomMargin,
                                   sideMargin: page.sideMargin,

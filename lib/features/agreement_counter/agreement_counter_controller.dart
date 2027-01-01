@@ -11,6 +11,7 @@ import 'services/counter_payload_builder.dart';
 import 'services/counter_pos_order_service.dart';
 import 'services/counter_render_service.dart';
 import 'services/counter_storage_handler_service.dart';
+import 'models/cnic_card_slot_model.dart';
 
 class AgreementCounterController extends ChangeNotifier {
   List<String> selectedTemplates = [];
@@ -33,6 +34,24 @@ class AgreementCounterController extends ChangeNotifier {
   List<String> tempDeliveryPhotoPaths = [];
   List<String> tempSignedDocPhotoPaths = [];
   List<String> customerAttachments = [];
+  String? customCnicHeader;
+  String? customCnicFooter;
+  bool customCnicShowFooter = true;
+  List<CnicCardSlotModel>? customCnicCards;
+
+  void applyCustomCnicStudio({
+    required String header,
+    required String footer,
+    required bool showFooter,
+    required List<CnicCardSlotModel> cards,
+  }) {
+    customCnicHeader = header;
+    customCnicFooter = footer;
+    customCnicShowFooter = showFooter;
+    customCnicCards = cards;
+    persistState();
+    notifyListeners();
+  }
 
   int get legalPagesCount => bundlePages
       .where((p) => p.originalPaperSize.toLowerCase().contains('legal'))
@@ -163,6 +182,10 @@ class AgreementCounterController extends ChangeNotifier {
     tempDeliveryPhotoPaths = [];
     tempSignedDocPhotoPaths = [];
     customerAttachments = [];
+    customCnicCards = null;
+    customCnicHeader = null;
+    customCnicFooter = null;
+    customCnicShowFooter = true;
     currentFieldValues.clear();
     recalculateBundle();
     persistState();

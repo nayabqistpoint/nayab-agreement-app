@@ -1,7 +1,6 @@
 import 'overlay_box_model.dart';
 enum DocumentMode {
   stampOverlay,
-  formFiller,
   plainDocument,
 }
 class DocumentTemplateModel {
