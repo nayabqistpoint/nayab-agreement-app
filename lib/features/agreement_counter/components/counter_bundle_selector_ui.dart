@@ -13,6 +13,9 @@ class CounterBundleSelectorUi extends StatelessWidget {
   final Function(String title) onOpenSingleEditor;
   final Function(String title) onDeleteTemplate;
   final Function(String title) onAttachStampToTemplate;
+  final VoidCallback? onOpenBucket;
+  final int filledFieldsCount;
+  final int totalFieldsCount;
 
   const CounterBundleSelectorUi({
     super.key,
@@ -26,6 +29,9 @@ class CounterBundleSelectorUi extends StatelessWidget {
     required this.onOpenSingleEditor,
     required this.onDeleteTemplate,
     required this.onAttachStampToTemplate,
+    this.onOpenBucket,
+    this.filledFieldsCount = 0,
+    this.totalFieldsCount = 0,
   });
 
   void _showDeleteConfirmation(BuildContext context, String title) {
@@ -72,55 +78,17 @@ class CounterBundleSelectorUi extends StatelessWidget {
     );
   }
 
-  Widget _buildCapsuleButton({
-    required String label,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: color.withAlpha(80),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: Colors.white),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 11.5,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final bool isAllSelected = availableTemplates.isNotEmpty &&
+        selectedTemplates.length == availableTemplates.length;
+    final int missingCount =
+        totalFieldsCount > filledFieldsCount ? (totalFieldsCount - filledFieldsCount) : 0;
+    final bool isReady = totalFieldsCount > 0 && missingCount == 0;
+
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      padding: const EdgeInsets.all(8),
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
@@ -131,49 +99,130 @@ class CounterBundleSelectorUi extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.layers_outlined, size: 18, color: AppColors.primaryEmerald),
-              const SizedBox(width: 6),
-              const Text(
-                'دستاویزات بنڈل منتخب کریں:',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              // Single Enlarged Select/Unselect All Checkbox
+              InkWell(
+                onTap: isAllSelected ? onClearAll : onSelectAll,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isAllSelected
+                        ? AppColors.primaryEmerald.withAlpha(24)
+                        : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: isAllSelected
+                          ? AppColors.primaryEmerald
+                          : const Color(0xFF94A3B8),
+                      width: 1.4,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isAllSelected
+                            ? Icons.check_box_rounded
+                            : Icons.check_box_outline_blank_rounded,
+                        size: 23,
+                        color: isAllSelected
+                            ? AppColors.primaryEmerald
+                            : AppColors.textMuted,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        isAllSelected ? 'سب ختم' : 'سب چنیں',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: isAllSelected
+                              ? AppColors.primaryEmerald
+                              : AppColors.textDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const Spacer(),
-              _buildCapsuleButton(
-                label: 'سب چنیں',
-                icon: Icons.done_all,
-                color: AppColors.primaryEmerald,
-                onTap: onSelectAll,
-              ),
-              const SizedBox(width: 6),
-              _buildCapsuleButton(
-                label: 'صاف کریں',
-                icon: Icons.clear_all,
-                color: Colors.red.shade700,
-                onTap: onClearAll,
-              ),
+              const SizedBox(width: 8),
+              // Remaining Space -> Direct Bucket & Mapper Button
+              if (onOpenBucket != null)
+                Expanded(
+                  child: InkWell(
+                    onTap: onOpenBucket,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isReady
+                            ? const Color(0xFFECFDF5)
+                            : const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isReady
+                              ? AppColors.successGreen
+                              : AppColors.errorRed,
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            isReady
+                                ? Icons.check_circle_rounded
+                                : Icons.assignment_late_rounded,
+                            size: 17,
+                            color: isReady
+                                ? AppColors.successGreen
+                                : AppColors.errorRed,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              isReady
+                                  ? 'ڈیٹا بالٹی و میپر (✓ مکمل)'
+                                  : 'ڈیٹا بالٹی و میپر ($missingCount باقی)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w900,
+                                color: isReady
+                                    ? AppColors.successGreen
+                                    : AppColors.errorRed,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: availableTemplates.map((t) {
                 final isSelected = selectedTemplates.contains(t);
                 final doc = templateModelsMap[t];
-                
-                // اہم چیک: کیا یہ ٹیمپلیٹ اسٹامپ اوورلے والا ہے؟
                 final bool isStampOverlay = doc?.mode == DocumentMode.stampOverlay;
                 final bool hasCustomStamp = templateHasCustomStamp[t] ?? false;
-
                 return Container(
-                  margin: const EdgeInsets.only(left: 8.0),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  margin: const EdgeInsets.only(left: 7.0),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
-                    color: isSelected ? AppColors.primaryEmerald.withAlpha(20) : const Color(0xFFF1F5F9),
+                    color: isSelected
+                        ? AppColors.primaryEmerald.withAlpha(20)
+                        : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: isSelected ? AppColors.primaryEmerald : const Color(0xFFCBD5E1),
-                      width: isSelected ? 1.6 : 1.0,
+                      color: isSelected
+                          ? AppColors.primaryEmerald
+                          : const Color(0xFFCBD5E1),
+                      width: isSelected ? 1.5 : 1.0,
                     ),
                   ),
                   child: Row(
@@ -185,77 +234,81 @@ class CounterBundleSelectorUi extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              isSelected ? Icons.check_box : Icons.check_box_outline_blank,
-                              size: 18,
-                              color: isSelected ? AppColors.primaryEmerald : Colors.black45,
+                              isSelected
+                                  ? Icons.check_box_rounded
+                                  : Icons.check_box_outline_blank_rounded,
+                              size: 19,
+                              color: isSelected
+                                  ? AppColors.primaryEmerald
+                                  : Colors.black45,
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 5),
                             Text(
                               t,
                               style: TextStyle(
                                 fontSize: 12.5,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                color: isSelected ? AppColors.primaryEmerald : const Color(0xFF1E293B),
+                                fontWeight:
+                                    isSelected ? FontWeight.bold : FontWeight.w600,
+                                color: isSelected
+                                    ? AppColors.primaryEmerald
+                                    : const Color(0xFF1E293B),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      
-                      // اسٹامپ اٹیچ کرنے کا بٹن صرف اور صرف ای-اسٹامپ موڈ والے پر ہوگا
                       if (isStampOverlay) ...[
-                        const SizedBox(width: 6),
-                        Tooltip(
-                          message: hasCustomStamp ? 'نئے گاہک کا اسٹامپ منسلک ہے (بدلنے کیلئے کلک کریں)' : 'اس معاہدے کیلئے گاہک کا ای-اسٹامپ PDF چنیں',
-                          child: InkWell(
-                            onTap: () => onAttachStampToTemplate(t),
-                            borderRadius: BorderRadius.circular(4),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: hasCustomStamp ? AppColors.successGreen : Colors.brown.shade700,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.picture_as_pdf, size: 12, color: Colors.white),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    hasCustomStamp ? 'اسٹامپ ✓' : 'اسٹامپ +',
-                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                        const SizedBox(width: 5),
+                        InkWell(
+                          onTap: () => onAttachStampToTemplate(t),
+                          borderRadius: BorderRadius.circular(4),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: hasCustomStamp
+                                  ? AppColors.successGreen
+                                  : Colors.brown.shade700,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.picture_as_pdf,
+                                    size: 11, color: Colors.white),
+                                const SizedBox(width: 2),
+                                Text(
+                                  hasCustomStamp ? '✓' : '+',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ],
-
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       Container(height: 14, width: 1, color: Colors.black26),
-                      const SizedBox(width: 4),
-                      Tooltip(
-                        message: 'ایڈیٹر میں کھولیں',
-                        child: InkWell(
-                          onTap: () => onOpenSingleEditor(t),
-                          borderRadius: BorderRadius.circular(4),
-                          child: const Padding(
-                            padding: EdgeInsets.all(2.0),
-                            child: Icon(Icons.edit_note, size: 18, color: AppColors.primaryEmerald),
-                          ),
+                      const SizedBox(width: 3),
+                      InkWell(
+                        onTap: () => onOpenSingleEditor(t),
+                        borderRadius: BorderRadius.circular(4),
+                        child: const Padding(
+                          padding: EdgeInsets.all(2.0),
+                          child: Icon(Icons.edit_note,
+                              size: 18, color: AppColors.primaryEmerald),
                         ),
                       ),
-                      const SizedBox(width: 2),
-                      Tooltip(
-                        message: 'ٹیمپلیٹ ڈیلیٹ کریں',
-                        child: InkWell(
-                          onTap: () => _showDeleteConfirmation(context, t),
-                          borderRadius: BorderRadius.circular(4),
-                          child: Padding(
-                            padding: const EdgeInsets.all(2.0),
-                            child: Icon(Icons.close, size: 15, color: Colors.red.shade600),
-                          ),
+                      InkWell(
+                        onTap: () => _showDeleteConfirmation(context, t),
+                        borderRadius: BorderRadius.circular(4),
+                        child: Padding(
+                          padding: const EdgeInsets.all(2.0),
+                          child: Icon(Icons.close,
+                              size: 15, color: Colors.red.shade600),
                         ),
                       ),
                     ],

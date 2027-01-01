@@ -1,33 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/utils/qr_scanner.dart';
+import '../../core/constants/box_names.dart';
+import '../../core/database/hive_box_manager.dart';
 import '../agreement_bucket_view/bucket_view_page.dart';
 import '../customer_directory/customer_directory_page.dart';
+import '../pos_pending_orders/pos_pending_orders_page.dart';
+import '../pos_pending_orders/services/pos_pending_orders_service.dart';
 import '../pos_remote_control/pos_remote_page.dart';
+import '../pos_remote_control/services/pos_remote_config_service.dart';
 import '../stamp_agreement/stamp_studio_page.dart';
 import '../stock_inventory/stock_inventory_page.dart';
 import 'agreement_counter_controller.dart';
 import 'cnic_studio_page.dart';
-import 'models/cnic_card_slot_model.dart';
-import 'components/counter_app_bar_ui.dart';
-import 'components/counter_bucket_badge_ui.dart';
 import 'components/counter_bundle_selector_ui.dart';
 import 'components/counter_canvas_viewer_ui.dart';
 import 'components/counter_delivery_modal_ui.dart';
-import 'components/counter_module_tabs_ui.dart';
-import 'components/counter_pending_orders_bar_ui.dart';
-import 'components/counter_print_action_ui.dart';
-import 'components/counter_quick_toolbar.dart';
-import 'components/counter_scanner_bar_ui.dart';
+import 'components/counter_floating_dock_ui.dart';
+import 'components/counter_menu_drawer_ui.dart';
+import 'models/cnic_card_slot_model.dart';
+import 'services/counter_media_picker_service.dart';
 import 'services/counter_navigation_service.dart';
 import 'services/counter_render_service.dart';
-import 'services/counter_media_picker_service.dart';
 import 'services/counter_storage_handler_service.dart';
 
 class AgreementCounterPage extends StatefulWidget {
   const AgreementCounterPage({super.key});
-
   @override
   State<AgreementCounterPage> createState() => _AgreementCounterPageState();
 }
@@ -35,6 +33,7 @@ class AgreementCounterPage extends StatefulWidget {
 class _AgreementCounterPageState extends State<AgreementCounterPage> {
   late final AgreementCounterController _c;
   final List<GlobalKey> _canvasKeys = [];
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -58,13 +57,6 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
     }
   }
 
-  Future<void> _scan(String title) async {
-    final res = await QrScanner.scan(context, title: title);
-    if (res != null && res.trim().isNotEmpty) {
-      _c.applyScannedData(res.trim());
-    }
-  }
-
   Future<void> _handleDeleteTemplate(String title) async {
     final messenger = ScaffoldMessenger.of(context);
     final ok = await CounterStorageHandlerService.deleteTemplate(title);
@@ -73,6 +65,55 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
       _c.loadTemplates();
       messenger.showSnackBar(
         SnackBar(content: Text('ٹیمپلیٹ "$title" کامیابی سے ڈیلیٹ ہو گیا')),
+      );
+    }
+  }
+
+  Future<void> _openCnicStudio() async {
+    final res = await Navigator.push<CnicStudioResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CnicStudioPage(
+          initialHeader: _c.customCnicHeader ??
+              'نایاب قسط پوائنٹ — تصدیق شدہ شناختی کارڈ ریکارڈ',
+          initialFooter: _c.customCnicFooter ??
+              'دستخط / انگوٹھا خریدار: ______________________        دستخط / انگوٹھا ضامن: ______________________',
+          initialShowFooter: _c.customCnicShowFooter,
+          initialCards:
+              (_c.customCnicCards != null && _c.customCnicCards!.isNotEmpty)
+                  ? _c.customCnicCards!
+                  : [
+                      CnicCardSlotModel(
+                        id: 'cust',
+                        title: '1. خریدار (کسٹمر) شناختی کارڈ',
+                        name: _c.currentFieldValues['کسٹمر کا نام'] ?? '',
+                        cnic: _c.currentFieldValues['شناختی کارڈ'] ?? '',
+                        frontUrl: _c.currentFieldValues['_customerCnicFrontUrl'],
+                        backUrl: _c.currentFieldValues['_customerCnicBackUrl'],
+                      ),
+                      CnicCardSlotModel(
+                        id: 'guar',
+                        title: '2. ضامن (Guarantor) شناختی کارڈ',
+                        name: _c.currentFieldValues['ضامن کا نام'] ?? '',
+                        cnic: _c.currentFieldValues['ضامن شناختی کارڈ'] ?? '',
+                        frontUrl:
+                            _c.currentFieldValues['_guarantorCnicFrontUrl'],
+                        backUrl: _c.currentFieldValues['_guarantorCnicBackUrl'],
+                      ),
+                      CnicCardSlotModel(
+                        id: 'w1',
+                        title: '3. گواہ / اضافی شناختی کارڈ',
+                      ),
+                    ],
+        ),
+      ),
+    );
+    if (res != null && mounted) {
+      _c.applyCustomCnicStudio(
+        header: res.headerTitle,
+        footer: res.footerText,
+        showFooter: res.showFooter,
+        cards: res.cards,
       );
     }
   }
@@ -114,6 +155,120 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
       pageIndexesToPrint: allIndexes,
       docTitle: 'مکمل قسط فائل (تمام صفحات A4)',
       targetFormat: PdfPageFormat.a4,
+    );
+  }
+
+  void _openPrintAndSaveSheet() {
+    final bool isCompleted = _c.activeDeal != null;
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'پرنٹ اور آرڈر مکمل کریں',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.primaryEmerald,
+                  ),
+                ),
+                const Divider(),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _c.legalPagesCount > 0
+                            ? () {
+                                Navigator.pop(ctx);
+                                _printLegalTray();
+                              }
+                            : null,
+                        icon: const Icon(Icons.print, size: 19),
+                        label: Text('اسٹامپ (${_c.legalPagesCount} Legal)'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.brown.shade800,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _c.a4PagesCount > 0
+                            ? () {
+                                Navigator.pop(ctx);
+                                _printA4Tray();
+                              }
+                            : null,
+                        icon: const Icon(Icons.receipt_long, size: 19),
+                        label: Text('رسیدیں (${_c.a4PagesCount} A4)'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryEmerald,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _printAllPagesAsA4();
+                  },
+                  icon: const Icon(Icons.share_outlined,
+                      color: AppColors.primaryEmerald),
+                  label: const Text(
+                    'تمام صفحات مشترکہ A4 پی ڈی ایف',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primaryEmerald,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    side: const BorderSide(color: AppColors.primaryEmerald),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _openDeliveryModalManually();
+                  },
+                  icon: Icon(
+                    isCompleted ? Icons.verified : Icons.camera_alt_outlined,
+                  ),
+                  label: Text(
+                    isCompleted
+                        ? 'موبائل حوالگی محفوظ ہے (دوبارہ دیکھیں)'
+                        : 'موبائل حوالگی / سائن شدہ اسٹامپ محفوظ کریں',
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.goldHighlight,
+                    foregroundColor: AppColors.textDark,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -180,216 +335,327 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
     final int filled = _c.requiredFields
         .where((f) => (_c.currentFieldValues[f] ?? '').isNotEmpty)
         .length;
-    final Map<String, bool> hasStampsMap = {};
-    for (var t in _c.availableTemplates) {
-      hasStampsMap[t] = _c.customTemplateStamps.containsKey(t);
-    }
+    final Map<String, bool> hasStampsMap = {
+      for (final t in _c.availableTemplates)
+        t: _c.customTemplateStamps.containsKey(t),
+    };
     final bool isCompleted = _c.activeDeal != null;
+    final activeName = _c.currentFieldValues['کسٹمر کا نام']?.trim() ?? '';
+    final activeCnic = _c.currentFieldValues['شناختی کارڈ']?.trim() ?? '';
+    final hasActiveParty = _c.activePosOrderId != null ||
+        activeName.isNotEmpty ||
+        activeCnic.isNotEmpty;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        key: _scaffoldKey,
         backgroundColor: AppColors.backgroundLight,
-        appBar: CounterAppBarUi(
-          onOpenStockInventory: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const StockInventoryPage()),
-          ),
-          onOpenPosRemote: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const PosRemotePage()),
-          ),
-          onOpenCustomerDirectory: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const CustomerDirectoryPage()),
-          ),
-          onReset: _c.init,
+        drawer: ValueListenableBuilder(
+          valueListenable: HiveBoxManager.listenToBox(BoxNames.posDevicesBox),
+          builder: (context, _, _) {
+            final pendingDevices = PosRemoteConfigService.getRegisteredDevices()
+                .where((d) =>
+                    (d['status']?.toString() ?? 'PENDING').toUpperCase() ==
+                    'PENDING')
+                .length;
+            return CounterMenuDrawerUi(
+              pendingDevicesCount: pendingDevices,
+              attachmentCount: _c.customerAttachments.length,
+              onOpenStockInventory: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const StockInventoryPage()),
+              ),
+              onOpenPosRemote: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PosRemotePage()),
+              ),
+              onOpenCustomerDirectory: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const CustomerDirectoryPage()),
+              ),
+              onOpenBucket: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const BucketViewPage()),
+              ).then((_) => _c.loadDraft()),
+              onOpenDeliveryModal: _openDeliveryModalManually,
+              onClearAttachments: _c.clearCustomerAttachments,
+            );
+          },
         ),
-        body: SingleChildScrollView(
-          child: Column(
+        body: Column(
           children: [
+            // Edge-to-edge Emerald AppBar with status bar merged cleanly
             Container(
-              color: Colors.white,
-              padding: const EdgeInsets.only(bottom: 6),
+              color: AppColors.primaryEmerald,
+              padding: EdgeInsets.fromLTRB(
+                8,
+                MediaQuery.of(context).padding.top + 6,
+                8,
+                8,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                                    CounterPendingOrdersBarUi(
-                    activeOrderId: _c.activePosOrderId,
-                    currentBucketValues: _c.currentFieldValues,
-                    onOrderUpdatedFromPage: () {
-                      _c.activeDeal = null;
-                      _c.tempDeliveryPhotoPaths = [];
-                      _c.tempSignedDocPhotoPaths = [];
-                      _c.init();
-                    },
-                    onClearActiveBucket: () {
-                      _c.clearActiveCustomerBucket();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('بالٹی خالی کر دی گئی ہے'),
-                        ),
-                      );
-                    },
-                  ),
-                  CounterScannerBarUi(
-                    onScanCnic: () => _scan('شناختی کارڈ اسکین'),
-                    attachmentCount: _c.customerAttachments.length,
-                    onAddAttachment: () async { final p = await CounterMediaPickerService.capturePhoto(prefixName: 'att'); if (p != null) _c.addCustomerAttachment(p); },
-                    onClearAttachments: _c.clearCustomerAttachments,
-                  ),
-                  CounterModuleTabsUi(
-                    onOpenStampStudio: () => CounterNavigationService.openStudio(
-                      context,
-                      const StampStudioPage(),
-                    ).then((_) => _c.init()),
-                  ),
-                  CounterBundleSelectorUi(
-                    availableTemplates: _c.availableTemplates,
-                    selectedTemplates: _c.selectedTemplates,
-                    templateModelsMap: _c.templateModelsMap,
-                    templateHasCustomStamp: hasStampsMap,
-                    onToggleTemplate: _c.toggleTemplateSelection,
-                    onSelectAll: _c.selectAllTemplates,
-                    onClearAll: _c.clearAllSelectedTemplates,
-                    onOpenSingleEditor: (t) async {
-                      if (t == 'شناختی کارڈ کاپی (CNIC A4)') {
-                        final res = await Navigator.push<CnicStudioResult>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => CnicStudioPage(
-                              initialHeader: _c.customCnicHeader ?? 'نایاب قسط پوائنٹ — تصدیق شدہ شناختی کارڈ ریکارڈ',
-                              initialFooter: _c.customCnicFooter ?? 'دستخط / انگوٹھا خریدار: ______________________        دستخط / انگوٹھا ضامن: ______________________',
-                              initialShowFooter: _c.customCnicShowFooter,
-                              initialCards: (_c.customCnicCards != null && _c.customCnicCards!.isNotEmpty) ? _c.customCnicCards! : [
-                                CnicCardSlotModel(
-                                  id: 'cust',
-                                  title: '1. خریدار (کسٹمر) شناختی کارڈ',
-                                  name: _c.currentFieldValues['کسٹمر کا نام'] ?? '',
-                                  cnic: _c.currentFieldValues['شناختی کارڈ'] ?? '',
-                                  frontUrl: _c.currentFieldValues['_customerCnicFrontUrl'],
-                                  backUrl: _c.currentFieldValues['_customerCnicBackUrl'],
+                  Row(
+                    children: [
+                      ValueListenableBuilder(
+                        valueListenable:
+                            HiveBoxManager.listenToBox(BoxNames.posDevicesBox),
+                        builder: (context, _, _) {
+                          final pendingDevices =
+                              PosRemoteConfigService.getRegisteredDevices()
+                                  .where((d) =>
+                                      (d['status']?.toString() ?? 'PENDING')
+                                          .toUpperCase() ==
+                                      'PENDING')
+                                  .length;
+                          return GestureDetector(onTap: () => _scaffoldKey.currentState?.openDrawer(), child: Stack(clipBehavior: Clip.none, children: [IconButton(
+                                icon: const Icon(Icons.menu_rounded,
+                                    color: Colors.white, size: 26),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () =>
+                                    _scaffoldKey.currentState?.openDrawer(),
+                              ),
+                              if (pendingDevices > 0)
+                                Positioned(
+                                  top: 4,
+                                  left: 4,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.errorRed,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Text(
+                                      '$pendingDevices',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                                CnicCardSlotModel(
-                                  id: 'guar',
-                                  title: '2. ضامن (Guarantor) شناختی کارڈ',
-                                  name: _c.currentFieldValues['ضامن کا نام'] ?? '',
-                                  cnic: _c.currentFieldValues['ضامن شناختی کارڈ'] ?? '',
-                                  frontUrl: _c.currentFieldValues['_guarantorCnicFrontUrl'],
-                                  backUrl: _c.currentFieldValues['_guarantorCnicBackUrl'],
-                                ),
-                                CnicCardSlotModel(
-                                  id: 'w1',
-                                  title: '3. گواہ / اضافی شناختی کارڈ',
-                                ),
-                              ],
-                            ),
+                            ],
+                          ));
+                        },
+                      ),
+                      const Expanded(
+                        child: Text(
+                          'نایاب قسط پوائنٹ — ایگریمنٹ کاؤنٹر',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
                           ),
-                        );
-                        if (res != null && mounted) {
-                          _c.applyCustomCnicStudio(
-                            header: res.headerTitle,
-                            footer: res.footerText,
-                            showFooter: res.showFooter,
-                            cards: res.cards,
-                          );
-                        }
-                        return;
-                      }
-                      CounterNavigationService.openEditor(context, t)
-                          .then((_) => _c.init());
-                    },
-                    onDeleteTemplate: _handleDeleteTemplate,
-                    onAttachStampToTemplate: _c.attachStampToTemplate,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.refresh_rounded,
+                            color: Colors.white, size: 24),
+                        tooltip: 'ریفریش',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _c.init,
+                      ),
+                    ],
                   ),
-                  CounterBucketBadgeUi(
-                    filledCount: filled,
-                    totalCount: _c.requiredFields.length,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const BucketViewPage()),
-                    ).then((_) => _c.loadDraft()),
-                  ),
-                  Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    child: InkWell(
-                      onTap: _openDeliveryModalManually,
-                      borderRadius: BorderRadius.circular(8),
+                  if (hasActiveParty) ...[
+                    const SizedBox(height: 4),
+                    InkWell(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const BucketViewPage()),
+                      ).then((_) => _c.loadDraft()),
+                      borderRadius: BorderRadius.circular(20),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 7),
+                            horizontal: 10, vertical: 3),
                         decoration: BoxDecoration(
-                          color: isCompleted
-                              ? AppColors.successGreen.withAlpha(20)
-                              : Colors.amber.shade50,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: isCompleted
-                                ? AppColors.successGreen
-                                : Colors.amber.shade700,
-                          ),
+                          color: AppColors.goldHighlight,
+                          borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              isCompleted
-                                  ? Icons.verified
-                                  : Icons.camera_alt_outlined,
-                              size: 18,
-                              color: isCompleted
-                                  ? AppColors.successGreen
-                                  : Colors.amber.shade900,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                isCompleted
-                                    ? 'معاہدہ و حوالگی مکمل محفوظ ہے (دوبارہ دیکھنے کیلئے کلک کریں)'
-                                    : 'موبائل حوالگی / سائن شدہ اسٹامپ محفوظ کر کے آرڈر مکمل کریں',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: isCompleted
-                                      ? AppColors.successGreen
-                                      : Colors.amber.shade900,
-                                ),
+                            Text(
+                              activeName.isNotEmpty
+                                  ? activeName
+                                  : (activeCnic.isNotEmpty
+                                      ? activeCnic
+                                      : 'منتخب آرڈر'),
+                              style: const TextStyle(
+                                color: AppColors.textDark,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
-                            const Icon(Icons.arrow_forward_ios,
-                                size: 12, color: Colors.black45),
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              onTap: _c.clearActiveCustomerBucket,
+                              child: const Icon(
+                                Icons.close_rounded,
+                                size: 16,
+                                color: AppColors.errorRed,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                     ),
-                  ),
-                  CounterQuickToolbar(
-                    selectedDocsCount: _c.selectedTemplates.length,
-                    totalPages: _c.bundlePages.length,
-                    legalPagesCount: _c.legalPagesCount,
-                    a4PagesCount: _c.a4PagesCount,
-                  ),
+                  ],
                 ],
               ),
             ),
-            const Divider(height: 1, color: Colors.black12),
-            SizedBox(
-              height: 580,
-              width: double.infinity,
-              child: CounterCanvasViewerUi(
-                pages: _c.bundlePages,
-                pageBoundaryKeys: _canvasKeys,
-                isLoading: _c.isRenderingStamp,
-                fontSize: _c.fontSize, customCnicHeader: _c.customCnicHeader, customCnicFooter: _c.customCnicFooter, customCnicShowFooter: _c.customCnicShowFooter, customCnicCards: _c.customCnicCards, ),
+
+            // Slim Template Bundle Selector Strip (frozen Select All/Clear + scrollable chips + edit + +PDF)
+            CounterBundleSelectorUi(
+              availableTemplates: _c.availableTemplates,
+              selectedTemplates: _c.selectedTemplates,
+              templateModelsMap: _c.templateModelsMap,
+              templateHasCustomStamp: hasStampsMap,
+              onToggleTemplate: _c.toggleTemplateSelection,
+              onSelectAll: _c.selectAllTemplates,
+              onClearAll: _c.clearAllSelectedTemplates,
+              onOpenSingleEditor: (t) async {
+                if (t == 'شناختی کارڈ کاپی (CNIC A4)') {
+                  await _openCnicStudio();
+                  return;
+                }
+                CounterNavigationService.openEditor(context, t)
+                    .then((_) => _c.init());
+              },
+              onDeleteTemplate: _handleDeleteTemplate,
+              onAttachStampToTemplate: _c.attachStampToTemplate, filledFieldsCount: filled, totalFieldsCount: _c.requiredFields.length, onOpenBucket: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BucketViewPage())).then((_) => _c.loadDraft()),
+            ),
+
+            // MAXIMIZED DOCUMENT PREVIEW WITH FLOATING STATUS OVERLAY
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Stack(
+                  children: [
+                    CounterCanvasViewerUi(
+                      pages: _c.bundlePages,
+                      pageBoundaryKeys: _canvasKeys,
+                      isLoading: _c.isRenderingStamp,
+                      fontSize: _c.fontSize,
+                      customCnicHeader: _c.customCnicHeader,
+                      customCnicFooter: _c.customCnicFooter,
+                      customCnicShowFooter: _c.customCnicShowFooter,
+                      customCnicCards: _c.customCnicCards,
+                    ),
+                    Positioned(
+                      bottom: 10,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: InkWell(
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const BucketViewPage()),
+                          ).then((_) => _c.loadDraft()),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: (_c.requiredFields.isNotEmpty &&
+                                      filled == _c.requiredFields.length)
+                                  ? const Color(0xEE065F46)
+                                  : const Color(0xEE1E293B),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: AppColors.goldHighlight,
+                                width: 1.3,
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black38,
+                                  blurRadius: 6,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  (_c.requiredFields.isNotEmpty &&
+                                          filled == _c.requiredFields.length)
+                                      ? Icons.check_circle_rounded
+                                      : Icons.error_outline_rounded,
+                                  size: 16,
+                                  color: (_c.requiredFields.isNotEmpty &&
+                                          filled == _c.requiredFields.length)
+                                      ? AppColors.goldHighlight
+                                      : Colors.redAccent.shade100,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'صفحات: ${_c.bundlePages.length}  •  دستاویزات: ${_c.selectedTemplates.length}  •  فیلڈز: $filled/${_c.requiredFields.length}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
-        ),
-        bottomNavigationBar: CounterPrintActionUi(
-          legalPageCount: _c.legalPagesCount,
-          a4PageCount: _c.a4PagesCount,
-          onPrintLegal: _printLegalTray,
-          onPrintA4: _printA4Tray,
-          onPrintAllAsA4: _printAllPagesAsA4,
+        bottomNavigationBar: ValueListenableBuilder(
+          valueListenable: HiveBoxManager.listenToBox(BoxNames.shopOrdersBox),
+          builder: (context, _, _) {
+            final pendingCount =
+                PosPendingOrdersService.getPendingOrders().length;
+            final unreadCash =
+                PosPendingOrdersService.getUnreadCashSalesCount();
+            return CounterFloatingDockUi(
+              pendingOrdersCount: pendingCount,
+              unreadCashCount: unreadCash,
+              attachmentCount: _c.customerAttachments.length,
+              isCompleted: isCompleted,
+              onOpenPosOrders: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const PosPendingOrdersPage(),
+                  ),
+                ).then((_) {
+                  _c.activeDeal = null;
+                  _c.tempDeliveryPhotoPaths = [];
+                  _c.tempSignedDocPhotoPaths = [];
+                  _c.init();
+                });
+              },
+              onOpenStampStudio: () => CounterNavigationService.openStudio(
+                context,
+                const StampStudioPage(),
+              ).then((_) => _c.init()),
+              onOpenCnicStudio: _openCnicStudio,
+              onAddAttachment: () async {
+                final att = await CounterMediaPickerService.capturePhoto(
+                    prefixName: 'att');
+                if (att != null) _c.addCustomerAttachment(att);
+              },
+              onOpenPrintMenu: _openPrintAndSaveSheet,
+            );
+          },
         ),
       ),
     );
