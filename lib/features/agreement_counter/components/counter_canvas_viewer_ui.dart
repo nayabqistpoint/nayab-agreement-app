@@ -51,10 +51,10 @@ class CounterCanvasViewerUi extends StatelessWidget {
           : InteractiveViewer(
               minScale: 0.8,
               maxScale: 3.5,
-              boundaryMargin: const EdgeInsets.all(20),
+              boundaryMargin: const EdgeInsets.all(4),
               child: SingleChildScrollView(
                 padding:
-                    const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+                    const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
                 child: Center(
                   child: Column(
                     children: List.generate(pages.length, (i) {
@@ -65,7 +65,7 @@ class CounterCanvasViewerUi extends StatelessWidget {
                             ? pageBoundaryKeys[i]
                             : null,
                         child: Padding(
-                          padding: const EdgeInsets.only(bottom: 20.0),
+                          padding: const EdgeInsets.only(bottom: 8.0),
                           child: page.text.startsWith('__ATTACHMENT_A4_SHEET__:') ? (() { final parts = page.text.substring('__ATTACHMENT_A4_SHEET__:'.length).split('|'); return AttachmentA4SheetUi(imagePath: parts.isNotEmpty ? parts[0] : '', attachmentIndex: parts.length > 1 ? (int.tryParse(parts[1]) ?? 1) : 1, totalAttachments: parts.length > 2 ? (int.tryParse(parts[2]) ?? 1) : 1, fieldValues: page.fieldValues); })() : page.text == '__CNIC_A4_SHEET__' ? CnicCopyA4SheetUi(fieldValues: page.fieldValues, headerTitle: customCnicHeader, footerText: customCnicFooter, showFooter: customCnicShowFooter, customCards: customCnicCards) : StampCounterPreview(
                                   topMargin: page.topMargin,
                                   bottomMargin: page.bottomMargin,

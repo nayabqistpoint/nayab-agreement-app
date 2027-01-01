@@ -24,6 +24,7 @@ class AgreementCounterController extends ChangeNotifier {
   Map<String, Uint8List> customTemplateStamps = {};
   Map<String, String> currentFieldValues = {};
   List<String> availableTemplates = [];
+  bool _templatesListenerAttached = false;
   Map<String, DocumentTemplateModel> templateModelsMap = {};
   List<BundlePageMeta> bundlePages = [];
   List<String> requiredFields = [];
@@ -61,18 +62,47 @@ class AgreementCounterController extends ChangeNotifier {
       .length;
 
   void init() {
+    if (!_templatesListenerAttached) {
+      _templatesListenerAttached = true;
+      HiveBoxManager.listenToBox(BoxNames.templatesBox).addListener(() {
+        loadTemplates();
+        notifyListeners();
+      });
+    }
     loadDraft();
     loadTemplates();
   }
 
   void loadTemplates() {
     final all = CounterStorageHandlerService.getAllTemplates();
-    availableTemplates = [...all.keys, 'شناختی کارڈ کاپی (CNIC A4)'];
+    final rawList = [...all.keys, 'شناختی کارڈ کاپی (CNIC A4)'];
+    final box = HiveBoxManager.getBox(BoxNames.appConfigBox);
+    final savedOrder = (box.get('counter_template_order') as List?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        [];
+    if (savedOrder.isNotEmpty) {
+      final ordered = <String>[];
+      for (final name in savedOrder) {
+        if (rawList.contains(name)) ordered.add(name);
+      }
+      for (final name in rawList) {
+        if (!ordered.contains(name)) ordered.add(name);
+      }
+      availableTemplates = ordered;
+      if (availableTemplates.isNotEmpty && selectedTemplates.isEmpty) { selectedTemplates = [availableTemplates.first]; }
+    } else {
+      availableTemplates = rawList;
+    }
     templateModelsMap.clear();
     for (var entry in all.entries) {
       templateModelsMap[entry.key] = DocumentTemplateModel.fromMap(entry.value);
     }
-    if (availableTemplates.isNotEmpty && selectedTemplates.isEmpty) {
+    if (availableTemplates.isNotEmpty &&
+        (selectedTemplates.isEmpty ||
+            (selectedTemplates.length == 1 &&
+                selectedTemplates.first == 'شناختی کارڈ کاپی (CNIC A4)' &&
+                availableTemplates.first != 'شناختی کارڈ کاپی (CNIC A4)'))) {
       selectedTemplates = [availableTemplates.first];
     }
     recalculateBundle();
@@ -116,6 +146,36 @@ class AgreementCounterController extends ChangeNotifier {
     notifyListeners();
   }
 
+  
+  void reorderTemplates(String draggedTitle, String targetTitle) {
+    final oldIndex = availableTemplates.indexOf(draggedTitle);
+    final newIndex = availableTemplates.indexOf(targetTitle);
+    if (oldIndex == -1 || newIndex == -1 || oldIndex == newIndex) return;
+    availableTemplates.removeAt(oldIndex);
+    availableTemplates.insert(newIndex, draggedTitle);
+    final box = HiveBoxManager.getBox(BoxNames.appConfigBox);
+    box.put('counter_template_order', availableTemplates);
+    notifyListeners();
+  }
+  
+      void reorderTemplatesByIndex(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= availableTemplates.length) return;
+    if (newIndex < 0) newIndex = 0;
+    if (newIndex >= availableTemplates.length) {
+      newIndex = availableTemplates.length - 1;
+    }
+    if (oldIndex == newIndex) return;
+    final item = availableTemplates.removeAt(oldIndex);
+    availableTemplates.insert(newIndex, item);
+    HiveBoxManager.getBox(BoxNames.appConfigBox)
+        .put('counter_template_order', List<String>.from(availableTemplates));
+    if (selectedTemplates.isEmpty ||
+        (selectedTemplates.length == 1 &&
+            selectedTemplates.first != availableTemplates.first)) {
+      selectedTemplates = [availableTemplates.first];
+    }
+    notifyListeners();
+  }
   void clearAllSelectedTemplates() {
     if (availableTemplates.isNotEmpty) {
       selectedTemplates = [availableTemplates.first];

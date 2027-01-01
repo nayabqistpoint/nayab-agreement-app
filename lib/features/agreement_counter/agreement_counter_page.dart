@@ -350,6 +350,8 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         key: _scaffoldKey,
+        drawerEnableOpenDragGesture: true,
+        drawerEdgeDragWidth: 80,
         backgroundColor: AppColors.backgroundLight,
         drawer: ValueListenableBuilder(
           valueListenable: HiveBoxManager.listenToBox(BoxNames.posDevicesBox),
@@ -411,7 +413,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                                           .toUpperCase() ==
                                       'PENDING')
                                   .length;
-                          return GestureDetector(onTap: () => _scaffoldKey.currentState?.openDrawer(), child: Stack(clipBehavior: Clip.none, children: [IconButton(
+                          return GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _scaffoldKey.currentState?.openDrawer(), child: Stack(clipBehavior: Clip.none, children: [IconButton(
                                 icon: const Icon(Icons.menu_rounded,
                                     color: Colors.white, size: 26),
                                 visualDensity: VisualDensity.compact,
@@ -455,13 +457,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                           ),
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.refresh_rounded,
-                            color: Colors.white, size: 24),
-                        tooltip: 'ریفریش',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _c.init,
-                      ),
+                      const SizedBox(width: 40),
                     ],
                   ),
                   if (hasActiveParty) ...[
@@ -500,7 +496,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                               onTap: _c.clearActiveCustomerBucket,
                               child: const Icon(
                                 Icons.close_rounded,
-                                size: 16,
+                                size: 19,
                                 color: AppColors.errorRed,
                               ),
                             ),
@@ -531,13 +527,14 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                     .then((_) => _c.init());
               },
               onDeleteTemplate: _handleDeleteTemplate,
-              onAttachStampToTemplate: _c.attachStampToTemplate, filledFieldsCount: filled, totalFieldsCount: _c.requiredFields.length, onOpenBucket: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BucketViewPage())).then((_) => _c.loadDraft()),
+              onAttachStampToTemplate: _c.attachStampToTemplate,
+              onReorderIndex: _c.reorderTemplatesByIndex, filledFieldsCount: filled, totalFieldsCount: _c.requiredFields.length, onOpenBucket: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BucketViewPage())).then((_) => _c.loadDraft()),
             ),
 
             // MAXIMIZED DOCUMENT PREVIEW WITH FLOATING STATUS OVERLAY
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 2),
                 child: Stack(
                   children: [
                     CounterCanvasViewerUi(
@@ -564,7 +561,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                           borderRadius: BorderRadius.circular(20),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 6),
+                                horizontal: 20, vertical: 8),
                             decoration: BoxDecoration(
                               color: (_c.requiredFields.isNotEmpty &&
                                       filled == _c.requiredFields.length)
@@ -591,7 +588,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                                           filled == _c.requiredFields.length)
                                       ? Icons.check_circle_rounded
                                       : Icons.error_outline_rounded,
-                                  size: 16,
+                                  size: 19,
                                   color: (_c.requiredFields.isNotEmpty &&
                                           filled == _c.requiredFields.length)
                                       ? AppColors.goldHighlight
@@ -601,7 +598,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                                 Text(
                                   'صفحات: ${_c.bundlePages.length}  •  دستاویزات: ${_c.selectedTemplates.length}  •  فیلڈز: $filled/${_c.requiredFields.length}',
                                   style: const TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13.5,
                                     fontWeight: FontWeight.w900,
                                     color: Colors.white,
                                   ),

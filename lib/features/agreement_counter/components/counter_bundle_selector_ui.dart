@@ -14,6 +14,7 @@ class CounterBundleSelectorUi extends StatelessWidget {
   final Function(String title) onDeleteTemplate;
   final Function(String title) onAttachStampToTemplate;
   final VoidCallback? onOpenBucket;
+  final void Function(int oldIndex, int newIndex)? onReorderIndex;
   final int filledFieldsCount;
   final int totalFieldsCount;
 
@@ -30,6 +31,7 @@ class CounterBundleSelectorUi extends StatelessWidget {
     required this.onDeleteTemplate,
     required this.onAttachStampToTemplate,
     this.onOpenBucket,
+    this.onReorderIndex,
     this.filledFieldsCount = 0,
     this.totalFieldsCount = 0,
   });
@@ -99,7 +101,6 @@ class CounterBundleSelectorUi extends StatelessWidget {
         children: [
           Row(
             children: [
-              // Single Enlarged Select/Unselect All Checkbox
               InkWell(
                 onTap: isAllSelected ? onClearAll : onSelectAll,
                 borderRadius: BorderRadius.circular(8),
@@ -145,7 +146,6 @@ class CounterBundleSelectorUi extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              // Remaining Space -> Direct Bucket & Mapper Button
               if (onOpenBucket != null)
                 Expanded(
                   child: InkWell(
@@ -202,119 +202,134 @@ class CounterBundleSelectorUi extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: availableTemplates.map((t) {
+          SizedBox(
+            height: 36,
+            child: ReorderableListView.builder(
+              scrollDirection: Axis.horizontal,
+              buildDefaultDragHandles: false,
+              itemCount: availableTemplates.length,
+              onReorderItem: (oldIndex, newIndex) {
+                onReorderIndex?.call(oldIndex, newIndex);
+              },
+              itemBuilder: (context, index) {
+                final t = availableTemplates[index];
                 final isSelected = selectedTemplates.contains(t);
                 final doc = templateModelsMap[t];
                 final bool isStampOverlay = doc?.mode == DocumentMode.stampOverlay;
                 final bool hasCustomStamp = templateHasCustomStamp[t] ?? false;
-                return Container(
-                  margin: const EdgeInsets.only(left: 7.0),
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.primaryEmerald.withAlpha(20)
-                        : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isSelected
-                          ? AppColors.primaryEmerald
-                          : const Color(0xFFCBD5E1),
-                      width: isSelected ? 1.5 : 1.0,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      InkWell(
-                        onTap: () => onToggleTemplate(t),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isSelected
-                                  ? Icons.check_box_rounded
-                                  : Icons.check_box_outline_blank_rounded,
-                              size: 19,
-                              color: isSelected
-                                  ? AppColors.primaryEmerald
-                                  : Colors.black45,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              t,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight:
-                                    isSelected ? FontWeight.bold : FontWeight.w600,
-                                color: isSelected
-                                    ? AppColors.primaryEmerald
-                                    : const Color(0xFF1E293B),
-                              ),
-                            ),
-                          ],
+
+                return ReorderableDelayedDragStartListener(
+                  key: ValueKey('tpl_$t'),
+                  index: index,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.grab,
+                    child: Container(
+                      margin: const EdgeInsets.only(left: 7.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppColors.primaryEmerald.withAlpha(20)
+                            : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isSelected
+                              ? AppColors.primaryEmerald
+                              : const Color(0xFFCBD5E1),
+                          width: isSelected ? 1.5 : 1.0,
                         ),
                       ),
-                      if (isStampOverlay) ...[
-                        const SizedBox(width: 5),
-                        InkWell(
-                          onTap: () => onAttachStampToTemplate(t),
-                          borderRadius: BorderRadius.circular(4),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: hasCustomStamp
-                                  ? AppColors.successGreen
-                                  : Colors.brown.shade700,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          InkWell(
+                            onTap: () => onToggleTemplate(t),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.picture_as_pdf,
-                                    size: 11, color: Colors.white),
-                                const SizedBox(width: 2),
+                                Icon(
+                                  isSelected
+                                      ? Icons.check_box_rounded
+                                      : Icons.check_box_outline_blank_rounded,
+                                  size: 19,
+                                  color: isSelected
+                                      ? AppColors.primaryEmerald
+                                      : Colors.black45,
+                                ),
+                                const SizedBox(width: 5),
                                 Text(
-                                  hasCustomStamp ? '✓' : '+',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.bold,
+                                  t,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight:
+                                        isSelected ? FontWeight.bold : FontWeight.w600,
+                                    color: isSelected
+                                        ? AppColors.primaryEmerald
+                                        : const Color(0xFF1E293B),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                      ],
-                      const SizedBox(width: 5),
-                      Container(height: 14, width: 1, color: Colors.black26),
-                      const SizedBox(width: 3),
-                      InkWell(
-                        onTap: () => onOpenSingleEditor(t),
-                        borderRadius: BorderRadius.circular(4),
-                        child: const Padding(
-                          padding: EdgeInsets.all(2.0),
-                          child: Icon(Icons.edit_note,
-                              size: 18, color: AppColors.primaryEmerald),
-                        ),
+                          if (isStampOverlay) ...[
+                            const SizedBox(width: 5),
+                            InkWell(
+                              onTap: () => onAttachStampToTemplate(t),
+                              borderRadius: BorderRadius.circular(4),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: hasCustomStamp
+                                      ? AppColors.successGreen
+                                      : Colors.brown.shade700,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.picture_as_pdf,
+                                        size: 11, color: Colors.white),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      hasCustomStamp ? '✓' : '+',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: 5),
+                          Container(height: 14, width: 1, color: Colors.black26),
+                          const SizedBox(width: 3),
+                          InkWell(
+                            onTap: () => onOpenSingleEditor(t),
+                            borderRadius: BorderRadius.circular(4),
+                            child: const Padding(
+                              padding: EdgeInsets.all(2.0),
+                              child: Icon(Icons.edit_note,
+                                  size: 18, color: AppColors.primaryEmerald),
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () => _showDeleteConfirmation(context, t),
+                            borderRadius: BorderRadius.circular(4),
+                            child: Padding(
+                              padding: const EdgeInsets.all(2.0),
+                              child: Icon(Icons.close,
+                                  size: 15, color: Colors.red.shade600),
+                            ),
+                          ),
+                        ],
                       ),
-                      InkWell(
-                        onTap: () => _showDeleteConfirmation(context, t),
-                        borderRadius: BorderRadius.circular(4),
-                        child: Padding(
-                          padding: const EdgeInsets.all(2.0),
-                          child: Icon(Icons.close,
-                              size: 15, color: Colors.red.shade600),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 );
-              }).toList(),
+              },
             ),
           ),
         ],
