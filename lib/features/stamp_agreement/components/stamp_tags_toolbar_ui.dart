@@ -201,12 +201,12 @@ class StampTagsToolbarUi extends StatelessWidget {
               children: [
                 ElevatedButton.icon(
                   onPressed: onSelectStaticToStamp,
-                  icon: const Icon(Icons.text_fields, size: 14),
+                  icon: const Icon(Icons.text_fields, size: 13.5),
                   label: Text(
-                    isPendingStatic ? 'تحریر (صفحے پر کلک کریں)' : 'تحریر لکھیں',
+                    isPendingStatic ? 'تحریر (کلک کریں)' : 'تحریر لکھیں',
                     style: const TextStyle(
                       fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
@@ -214,21 +214,26 @@ class StampTagsToolbarUi extends StatelessWidget {
                         ? Colors.orange.shade800
                         : Colors.teal.shade700,
                     foregroundColor: Colors.white,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    elevation: 0,
+                    minimumSize: const Size(0, 30),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
                 ElevatedButton.icon(
                   onPressed: onSelectEmptyTagToStamp,
-                  icon: const Icon(Icons.data_object, size: 14),
+                  icon: const Icon(Icons.data_object, size: 13.5),
                   label: Text(
                     activePendingTag == '__empty_tag__'
                         ? 'خالی ٹیگ (کلک کریں)'
                         : 'خالی ٹیگ {{ }}',
                     style: const TextStyle(
                       fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
@@ -236,37 +241,75 @@ class StampTagsToolbarUi extends StatelessWidget {
                         ? Colors.orange.shade800
                         : Colors.indigo.shade700,
                     foregroundColor: Colors.white,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    elevation: 0,
+                    minimumSize: const Size(0, 30),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
                 ElevatedButton.icon(
                   onPressed: () => _showAddCustomTagDialog(context),
-                  icon: const Icon(Icons.add, size: 14),
+                  icon: const Icon(Icons.add, size: 13.5),
                   label: const Text(
                     'نیا ٹیگ',
                     style: TextStyle(
                       fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryEmerald,
                     foregroundColor: Colors.white,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    elevation: 0,
+                    minimumSize: const Size(0, 30),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(height: 20, width: 1, color: Colors.grey.shade300),
                 const SizedBox(width: 6),
-                const Text(
-                  'نیلا: POS | سبز: کسٹم (ڈریگ سے ترتیب بدلیں / کلک: باکس / ڈبل کلک: متن)',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blueGrey,
+                InkWell(
+                  onTap: () => onSelectTagToStamp('تاریخِ تحریر'),
+                  onDoubleTap: () => onInsertTagInText('تاریخِ تحریر'),
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    height: 30,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: activePendingTag == 'تاریخِ تحریر'
+                          ? Colors.orange.shade800
+                          : const Color(0xFF9F1239),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: AppColors.goldHighlight,
+                        width: 1.2,
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.calendar_today_rounded,
+                          size: 12.5,
+                          color: AppColors.goldHighlight,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'تاریخِ تحریر',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],

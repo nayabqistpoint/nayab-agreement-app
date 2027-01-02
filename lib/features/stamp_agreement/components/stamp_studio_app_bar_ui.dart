@@ -5,12 +5,14 @@ class StampStudioAppBarUi extends StatelessWidget implements PreferredSizeWidget
   final String paperSize;
   final Function(String) onPaperSizeChanged;
   final VoidCallback onSave;
+  final bool isTemporaryMode;
 
   const StampStudioAppBarUi({
     super.key,
     required this.paperSize,
     required this.onPaperSizeChanged,
     required this.onSave,
+    this.isTemporaryMode = false,
   });
 
   @override
@@ -29,8 +31,8 @@ class StampStudioAppBarUi extends StatelessWidget implements PreferredSizeWidget
           ElevatedButton.icon(
             onPressed: onSave,
             icon: const Icon(Icons.check, size: 16),
-            label: const Text(
-              'محفوظ کریں',
+            label: Text(
+              isTemporaryMode ? 'کاؤنٹر پر بھیجیں' : 'محفوظ کریں',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
             ),
             style: ElevatedButton.styleFrom(

@@ -43,6 +43,12 @@ class TemplateService {
     final tagRegex = RegExp(r'\{\{([^{}]+?)\}\}');
     final replaced = template.replaceAllMapped(tagRegex, (match) {
       final rawKey = match.group(1)!.trim();
+      if (rawKey == 'آج کی تاریخ' || rawKey == 'تاریخِ تحریر') {
+        final now = DateTime.now();
+        final dd = now.day.toString().padLeft(2, '0');
+        final mm = now.month.toString().padLeft(2, '0');
+        return '\u2066$dd-$mm-${now.year}\u2069';
+      }
       final mathMatch = _mathExprRegex.firstMatch(rawKey);
       if (mathMatch != null) {
         final baseKey = mathMatch.group(1)!.trim();

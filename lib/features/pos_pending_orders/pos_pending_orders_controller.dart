@@ -11,15 +11,7 @@ class PosPendingOrdersController extends ChangeNotifier {
     if (initialFilter != null && initialFilter.isNotEmpty) {
       statusFilter = initialFilter;
     } else {
-      final pendingCount = PosPendingOrdersService.getPendingOrders().length;
-      final unreadCash = PosPendingOrdersService.getUnreadCashSalesCount();
-      if (pendingCount > 0) {
-        statusFilter = 'PENDING';
-      } else if (unreadCash > 0) {
-        statusFilter = 'CASH';
-      } else {
-        statusFilter = 'ALL';
-      }
+      statusFilter = 'ALL';
     }
   }
 
@@ -44,12 +36,15 @@ class PosPendingOrdersController extends ChangeNotifier {
       baseList = PosPendingOrdersService.getCashSaleOrders();
     } else if (statusFilter == 'PENDING') {
       baseList = PosPendingOrdersService.getPendingOrders();
-    } else if (statusFilter == 'HISTORY') {
+    } else if (statusFilter == 'COMPLETED') {
       baseList = PosPendingOrdersService.getInstallmentOrders().where((map) {
         final st = (map['status']?.toString() ?? '').trim().toUpperCase();
-        return st == 'AGREEMENT_COMPLETED' ||
-            st == 'DISMISSED_BY_COUNTER' ||
-            st == 'CANCELLED';
+        return st == 'AGREEMENT_COMPLETED';
+      }).toList();
+    } else if (statusFilter == 'REJECTED') {
+      baseList = PosPendingOrdersService.getInstallmentOrders().where((map) {
+        final st = (map['status']?.toString() ?? '').trim().toUpperCase();
+        return st == 'DISMISSED_BY_COUNTER' || st == 'CANCELLED';
       }).toList();
     } else {
       baseList = PosPendingOrdersService.getInstallmentOrders();

@@ -75,7 +75,9 @@ class PosLivePullService {
         }
         final localUpdated = localRaw['updatedAt']?.toString() ?? '';
         final cloudUpdated = cloudData['updatedAt']?.toString() ?? '';
-        if (localUpdated == cloudUpdated && localRaw['isSynced'] == true) {
+        if (localUpdated.isNotEmpty &&
+            cloudUpdated.isNotEmpty &&
+            localUpdated.compareTo(cloudUpdated) >= 0) {
           continue;
         }
       }

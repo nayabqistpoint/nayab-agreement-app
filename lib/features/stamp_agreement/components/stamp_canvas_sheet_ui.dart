@@ -7,6 +7,7 @@ import 'canvas_parts/stamp_safe_zone_overlay_ui.dart';
 import 'stamp_overlay_canvas_layer_ui.dart';
 
 class StampCanvasSheetUi extends StatelessWidget {
+  final bool showRedBox;
   final double sheetWidth;
   final double sheetHeight;
   final double scaledTop;
@@ -27,6 +28,7 @@ class StampCanvasSheetUi extends StatelessWidget {
 
   const StampCanvasSheetUi({
     super.key,
+    this.showRedBox = true,
     required this.sheetWidth,
     required this.sheetHeight,
     required this.scaledTop,
@@ -127,11 +129,13 @@ class StampCanvasSheetUi extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (showRedBox)
                   StampSafeZoneOverlayUi(
                     topHeight: scaledTop,
                     bottomHeight: scaledBottom,
                     isFirstPage: isFirstPage,
                   ),
+                  if (showRedBox)
                   Positioned(
                     top: scaledTop,
                     left: scaledSide,
@@ -150,7 +154,7 @@ class StampCanvasSheetUi extends StatelessWidget {
                               maxLines: null,
                               expands: true,
                               scrollPhysics:
-                                  const NeverScrollableScrollPhysics(),
+                                  const BouncingScrollPhysics(),
                               textAlign: TextAlign.right,
                               textDirection: TextDirection.rtl,
                               cursorColor: Colors.teal.shade800,
@@ -182,7 +186,8 @@ class StampCanvasSheetUi extends StatelessWidget {
                             ),
                     ),
                   ),
-                  StampCanvasBordersUi(
+                  if (showRedBox)
+                    StampCanvasBordersUi(
                     top: scaledTop,
                     bottom: scaledBottom,
                     side: scaledSide,

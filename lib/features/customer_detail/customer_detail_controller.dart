@@ -6,14 +6,25 @@ import 'services/customer_detail_service.dart';
 
 class CustomerDetailController extends ChangeNotifier {
   final CustomerDetailArgs args;
-
   CustomerDetailController(this.args);
 
   CustomerProfileModel? get profile =>
       CustomerDetailService.getProfileById(args.customerId);
 
+  bool get isSupplierProfile {
+    final p = profile;
+    if (p == null) return false;
+    return p.id.startsWith('SUP_') || p.role.contains('سپلائر');
+  }
+
   List<CustomerDealModel> get deals =>
       CustomerDetailService.getDealsByCnic(args.customerCnic);
+
+  DetailList get supplierStockItems {
+    final p = profile;
+    if (p == null || !isSupplierProfile) return const [];
+    return CustomerDetailService.getStockItemsBySupplier(p);
+  }
 
   Future<void> deleteSingleDeal(String dealId) async {
     await CustomerDetailService.deleteSingleDeal(dealId);

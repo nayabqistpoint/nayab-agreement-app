@@ -1,3 +1,4 @@
+import '../recycle_bin/recycle_bin_page.dart';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/box_names.dart';
@@ -149,11 +150,12 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
     int badgeCount = 0,
   }) {
     final isSelected = _controller.statusFilter == key;
-    return Expanded(
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
       child: GestureDetector(
         onTap: () => _controller.setStatusFilter(key),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
           decoration: BoxDecoration(
             color: isSelected ? AppColors.primaryEmerald : Colors.white,
             borderRadius: BorderRadius.circular(8),
@@ -490,8 +492,12 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
-      valueListenable: HiveBoxManager.listenToBox(BoxNames.shopOrdersBox),
-      builder: (context, _, _) {
+      valueListenable: HiveBoxManager.listenToBox(BoxNames.customersBox),
+      builder: (context, _, _) => ValueListenableBuilder(
+        valueListenable: HiveBoxManager.listenToBox(BoxNames.customerDealsBox),
+        builder: (context, _, _) => ValueListenableBuilder(
+          valueListenable: HiveBoxManager.listenToBox(BoxNames.shopOrdersBox),
+          builder: (context, _, _) {
         final installmentOrders =
             PosPendingOrdersService.getInstallmentOrders();
         final pendingOrders = PosPendingOrdersService.getPendingOrders();
@@ -500,8 +506,18 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
             PosPendingOrdersService.getUnreadCashSalesCount();
         final int allCount = installmentOrders.length;
         final int pendingCount = pendingOrders.length;
-        final int historyCount =
-            allCount > pendingCount ? (allCount - pendingCount) : 0;
+        final int completedCount = installmentOrders.where((m) {
+          final st = (m['status']?.toString() ?? '').trim().toUpperCase();
+          return st == 'AGREEMENT_COMPLETED';
+        }).length;
+        final int rejectedCount = installmentOrders.where((m) {
+          final st = (m['status']?.toString() ?? '').trim().toUpperCase();
+          return st == 'DISMISSED_BY_COUNTER' || st == 'CANCELLED';
+        }).length;
+        final int deletedPosCount = HiveBoxManager.getBox(BoxNames.shopOrdersBox)
+            .values
+            .where((v) => v is Map && (v['isDeleted'] == true || (v['status']?.toString() ?? '').toUpperCase() == 'DELETED'))
+            .length;
         final list = _controller.getFilteredOrders();
         final activeId = _controller.activeOrderId;
         return Directionality(
@@ -516,6 +532,43 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
               backgroundColor: AppColors.primaryEmerald,
               foregroundColor: Colors.white,
               actions: [
+                if (deletedPosCount > 0)
+                  IconButton(
+                    tooltip: 'حذف شدہ POS آرڈرز (ری سائیکل بن)',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const RecycleBinPage()),
+                    ),
+                    icon: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Icon(
+                          Icons.delete_outline_rounded,
+                          color: Colors.white,
+                          size: 25,
+                        ),
+                        Positioned(
+                          top: -6,
+                          left: -6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: AppColors.goldHighlight,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '$deletedPosCount',
+                              style: const TextStyle(
+                                color: AppColors.textDark,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (_controller.statusFilter == 'CASH' && unreadCashCount > 0)
                   TextButton.icon(
                     onPressed: () =>
@@ -554,22 +607,21 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
                     ),
                   ),
                 ),
-                Padding(
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
                   child: Row(
                     children: [
-                      _buildFilterTab('PENDING', 'زیرِ التواء', pendingCount),
-                      const SizedBox(width: 5),
+                      _buildFilterTab('ALL', 'سب', allCount),
+                      _buildFilterTab('PENDING', 'زیر التواء', pendingCount),
                       _buildFilterTab(
                         'CASH',
-                        'نقد سیلز',
+                        'نقد',
                         cashOrders.length,
                         badgeCount: unreadCashCount,
                       ),
-                      const SizedBox(width: 5),
-                      _buildFilterTab('HISTORY', 'مکمل قسط', historyCount),
-                      const SizedBox(width: 5),
-                      _buildFilterTab('ALL', 'سب قسط', allCount),
+                      _buildFilterTab('COMPLETED', 'مکمل', completedCount),
+                      _buildFilterTab('REJECTED', 'مسترد', rejectedCount),
                     ],
                   ),
                 ),
@@ -624,7 +676,9 @@ class _PosPendingOrdersPageState extends State<PosPendingOrdersPage> {
             ),
           ),
         );
-      },
+          },
+        ),
+      ),
     );
   }
 }

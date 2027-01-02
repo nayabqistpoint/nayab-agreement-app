@@ -1,3 +1,11 @@
+import '../stamp_agreement/components/template_sync_status_badge.dart';
+import 'dart:io';
+import 'components/cnic_scanner_crop_dialog_ui.dart';
+import 'services/cnic_mlkit_scanner_service.dart';
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import '../../core/constants/app_colors.dart';
@@ -15,7 +23,7 @@ import 'agreement_counter_controller.dart';
 import 'cnic_studio_page.dart';
 import 'components/counter_bundle_selector_ui.dart';
 import 'components/counter_canvas_viewer_ui.dart';
-import 'components/counter_delivery_modal_ui.dart';
+import '../mobile_handover/mobile_handover_page.dart';
 import 'components/counter_floating_dock_ui.dart';
 import 'components/counter_menu_drawer_ui.dart';
 import 'models/cnic_card_slot_model.dart';
@@ -150,7 +158,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
 
   Future<void> _printAllPagesAsA4() async {
     final List<int> allIndexes = List.generate(_c.bundlePages.length, (i) => i);
-    await CounterRenderService.printSelectivePages(
+    await CounterRenderService.sharePdfDirect(
       allKeys: _canvasKeys,
       pageIndexesToPrint: allIndexes,
       docTitle: 'مکمل قسط فائل (تمام صفحات A4)',
@@ -272,63 +280,293 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
     );
   }
 
-  void _openDeliveryModalManually() {
+  Future<void> _openDeliveryModalManually() async {
     final customerName = _c.currentFieldValues['کسٹمر کا نام'] ?? 'گاہک';
     final messenger = ScaffoldMessenger.of(context);
+    final res = await Navigator.push<MobileHandoverResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MobileHandoverPage(
+          customerName: customerName,
+          initialDeliveryPhotos: _c.tempDeliveryPhotoPaths,
+          initialSignedDocPhotos: _c.tempSignedDocPhotoPaths,
+          initialAudioPaths: _c.tempAudioPaths,
+          initialVideoPaths: _c.tempVideoPaths,
+        ),
+      ),
+    );
+    if (res != null && mounted) {
+      _c.tempDeliveryPhotoPaths = List<String>.from(res.deliveryPhotoPaths);
+      _c.tempSignedDocPhotoPaths = List<String>.from(res.signedDocPhotoPaths);
+      _c.tempAudioPaths = List<String>.from(res.audioPaths);
+      _c.tempVideoPaths = List<String>.from(res.videoPaths);
+      if (res.completeHandover) {
+        try {
+          await _c.finalizeAndCompleteHandover();
+          if (!mounted) return;
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('✅ معاہدہ و حوالگی (تصاویر، آڈیو، ویڈیو) محفوظ ہو گئی اور کاؤنٹر خالی کر دیا گیا!'),
+              backgroundColor: AppColors.successGreen,
+            ),
+          );
+        } catch (e) {
+          if (!mounted) return;
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(e.toString().replaceAll('Exception: ', '')),
+              backgroundColor: AppColors.errorRed,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+
+  Future<void> _pickAttachmentFromGalleryOrPdf({required bool isPdf}) async {
+    try {
+      if (isPdf) {
+        final res = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['pdf'],
+          allowMultiple: true,
+          withData: kIsWeb,
+        );
+        if (res == null || res.files.isEmpty) return;
+        for (final f in res.files) {
+          if (kIsWeb && f.bytes != null) {
+            _c.addCustomerAttachment('data:application/pdf;base64,${base64Encode(f.bytes!)}');
+          } else if (f.path != null && f.path!.isNotEmpty) {
+            _c.addCustomerAttachment(f.path!);
+          }
+        }
+      } else {
+        final files = await ImagePicker().pickMultiImage(imageQuality: 85);
+        for (final f in files) {
+          if (kIsWeb) {
+            final bytes = await f.readAsBytes();
+            _c.addCustomerAttachment('data:image/jpeg;base64,${base64Encode(bytes)}');
+          } else {
+            _c.addCustomerAttachment(f.path);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _openAttachmentsSheet() {
     showModalBottomSheet(
       context: context,
-      isDismissible: true,
-      enableDrag: true,
       isScrollControlled: true,
-      builder: (modalCtx) => StatefulBuilder(
-        builder: (builderCtx, setModalState) => CounterDeliveryModalUi(
-          dealId: _c.activeDeal?.id ?? 'NEW_DEAL',
-          customerName: customerName,
-          deliveryPhotoPaths: _c.tempDeliveryPhotoPaths.isNotEmpty
-              ? _c.tempDeliveryPhotoPaths
-              : (_c.activeDeal?.deliveryPhotoPaths ?? []),
-          signedDocPhotoPaths: _c.tempSignedDocPhotoPaths.isNotEmpty
-              ? _c.tempSignedDocPhotoPaths
-              : (_c.activeDeal?.signedDocPhotoPaths ?? []),
-          onDeliveryPhotosChanged: (list) async {
-            await _c.updateDeliveryPhotos(list);
-            if (builderCtx.mounted) setModalState(() {});
-            if (mounted) setState(() {});
-          },
-          onSignedDocPhotosChanged: (list) async {
-            await _c.updateSignedDocPhotos(list);
-            if (builderCtx.mounted) setModalState(() {});
-            if (mounted) setState(() {});
-          },
-          onDone: () async {
-            final modalNavigator = Navigator.of(builderCtx);
-            try {
-              await _c.finalizeAndCompleteHandover();
-              if (builderCtx.mounted) modalNavigator.pop();
-              if (!mounted) return;
-              messenger.showSnackBar(
-                const SnackBar(
-                  content: Text(
-                      '✅ معاہدہ و حوالگی مکمل محفوظ ہو گئی اور آرڈر پینڈنگ سے ہٹا دیا گیا!'),
-                  backgroundColor: AppColors.successGreen,
-                ),
-              );
-            } catch (e) {
-              if (builderCtx.mounted) modalNavigator.pop();
-              if (!mounted) return;
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(e.toString().replaceAll('Exception: ', '')),
-                  backgroundColor: AppColors.errorRed,
-                ),
-              );
-            }
-          },
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (bCtx, setSheetState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'اضافی ثبوت و منسلک دستاویزات',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.primaryEmerald,
+                    ),
+                  ),
+                  const Divider(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () async {
+                            if (CnicMlkitScannerService.isSupported) {
+                              final scanned = await CnicMlkitScannerService.scanDocument(allowGalleryImport: true);
+                              if (scanned != null && scanned.isNotEmpty) {
+                                _c.addCustomerAttachment(scanned);
+                                if (bCtx.mounted) setSheetState(() {});
+                              }
+                            } else {
+                              final att = await CounterMediaPickerService.capturePhoto(prefixName: 'att');
+                              if (att != null && mounted) {
+                                final edited = await CnicScannerCropDialogUi.show(
+                                  context,
+                                  imagePathOrDataUrl: att,
+                                  title: 'دستاویز سیدھی و ایڈجسٹ کریں',
+                                );
+                                _c.addCustomerAttachment(edited ?? att);
+                                if (bCtx.mounted) setSheetState(() {});
+                              }
+                            }
+                          },
+                          icon: const Icon(Icons.camera_alt_outlined, size: 17),
+                          label: const Text('کیمرہ'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryEmerald,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () async {
+                            await _pickAttachmentFromGalleryOrPdf(isPdf: false);
+                            if (bCtx.mounted) setSheetState(() {});
+                          },
+                          icon: const Icon(Icons.photo_library_outlined, size: 17),
+                          label: const Text('گیلری'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.teal.shade700,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () async {
+                            await _pickAttachmentFromGalleryOrPdf(isPdf: true);
+                            if (bCtx.mounted) setSheetState(() {});
+                          },
+                          icon: const Icon(Icons.picture_as_pdf_rounded, size: 17),
+                          label: const Text('PDF'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red.shade700,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_c.customerAttachments.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 240),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: _c.customerAttachments.length,
+                        itemBuilder: (_, idx) {
+                          final item = _c.customerAttachments[idx];
+                          final isPdf = item.toLowerCase().endsWith('.pdf') ||
+                              item.toLowerCase().startsWith('data:application/pdf');
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: isPdf ? const Color(0xFFFEF2F2) : const Color(0xFFF0FDF4),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: isPdf ? Colors.red.shade300 : AppColors.primaryEmerald,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isPdf ? Icons.picture_as_pdf_rounded : Icons.image_outlined,
+                                  color: isPdf ? Colors.red : AppColors.primaryEmerald,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    isPdf ? 'ثبوت #${idx + 1} (PDF فائل)' : 'ثبوت #${idx + 1} (تصویر)',
+                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+                                  ),
+                                ),
+                                if (!isPdf)
+                                  IconButton(
+                                    icon: const Icon(Icons.crop_rotate_rounded, color: Colors.amber),
+                                    tooltip: 'پری ویو، روٹیٹ و کراپ',
+                                    onPressed: () async {
+                                      final edited = await CnicScannerCropDialogUi.show(
+                                        context,
+                                        imagePathOrDataUrl: item,
+                                        title: 'ثبوت #${idx + 1} پری ویو، روٹیٹ و کراپ',
+                                      );
+                                      if (edited != null && edited.isNotEmpty) {
+                                        _c.customerAttachments[idx] = edited;
+                                        _c.recalculateBundle();
+                                        if (bCtx.mounted) setSheetState(() {});
+                                      }
+                                    },
+                                  ),
+                                IconButton(
+                                  icon: const Icon(Icons.edit_note_rounded, color: AppColors.primaryEmerald),
+                                  tooltip: 'اسٹامپ اسٹوڈیو میں کھولیں',
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    Uint8List? pdfBytes;
+                                    Uint8List? imgBytes;
+                                    try {
+                                      if (isPdf) {
+                                        if (item.startsWith('data:application/pdf')) {
+                                          final comma = item.indexOf(',');
+                                          if (comma != -1) pdfBytes = base64Decode(item.substring(comma + 1));
+                                        } else if (!kIsWeb) {
+                                          pdfBytes = File(item).readAsBytesSync();
+                                        }
+                                      } else {
+                                        if (item.startsWith('data:image')) {
+                                          final comma = item.indexOf(',');
+                                          if (comma != -1) imgBytes = base64Decode(item.substring(comma + 1));
+                                        } else if (!kIsWeb) {
+                                          imgBytes = File(item).readAsBytesSync();
+                                        }
+                                      }
+                                    } catch (_) {}
+                                    CounterNavigationService.openStudio(
+                                      context,
+                                      StampStudioPage(
+                                        initialTitle: 'ثبوت #${idx + 1}',
+                                        isTemporaryMode: true,
+                                        initialPdfBytes: pdfBytes,
+                                        initialImageBytes: imgBytes,
+                                        initialEdit: _c.temporaryAttachmentEdits[idx],
+                                      ),
+                                    ).then((res) { if (res is Map) { _c.temporaryAttachmentEdits[idx] = Map<String, dynamic>.from(res); _c.recalculateBundle(); } });
+                                  },
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.close_rounded, color: AppColors.errorRed),
+                                  tooltip: 'حذف کریں',
+                                  onPressed: () {
+                                    _c.removeCustomerAttachmentAt(idx);
+                                    if (bCtx.mounted) setSheetState(() {});
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        _c.clearCustomerAttachments();
+                        if (bCtx.mounted) setSheetState(() {});
+                      },
+                      icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.errorRed),
+                      label: const Text(
+                        'تمام اضافی ثبوت صاف کریں',
+                        style: TextStyle(color: AppColors.errorRed, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
     _syncKeys(_c.bundlePages.length);
@@ -372,11 +610,16 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                 context,
                 MaterialPageRoute(builder: (_) => const PosRemotePage()),
               ),
-              onOpenCustomerDirectory: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => const CustomerDirectoryPage()),
-              ),
+              onOpenCustomerDirectory: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const CustomerDirectoryPage()),
+                );
+                if (!mounted) return;
+                _c.loadDraft();
+                setState(() {});
+              },
               onOpenBucket: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const BucketViewPage()),
@@ -386,7 +629,9 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
             );
           },
         ),
-        body: Column(
+        body: Stack(
+          children: [
+            Column(
           children: [
             // Edge-to-edge Emerald AppBar with status bar merged cleanly
             Container(
@@ -457,7 +702,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 40),
+                      const TemplateSyncStatusBadge(),
                     ],
                   ),
                   if (hasActiveParty) ...[
@@ -596,7 +841,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  'صفحات: ${_c.bundlePages.length}  •  دستاویزات: ${_c.selectedTemplates.length}  •  فیلڈز: $filled/${_c.requiredFields.length}',
+                                  'صفحات: ${_c.bundlePages.length}  •  دستاویزات: ${_c.selectedTemplates.length + _c.customerAttachments.length}  •  فیلڈز: $filled/${_c.requiredFields.length}',
                                   style: const TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w900,
@@ -611,6 +856,27 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                     ),
                   ],
                 ),
+              ),
+            ),
+          ],
+        ),
+            Positioned(
+              top: 0,
+              bottom: 0,
+              right: 0,
+              width: 28,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragEnd: (details) {
+                  if ((details.primaryVelocity ?? 0) < -120) {
+                    _scaffoldKey.currentState?.openDrawer();
+                  }
+                },
+                onHorizontalDragUpdate: (details) {
+                  if (details.delta.dx < -6) {
+                    _scaffoldKey.currentState?.openDrawer();
+                  }
+                },
               ),
             ),
           ],
@@ -645,11 +911,7 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
                 const StampStudioPage(),
               ).then((_) => _c.init()),
               onOpenCnicStudio: _openCnicStudio,
-              onAddAttachment: () async {
-                final att = await CounterMediaPickerService.capturePhoto(
-                    prefixName: 'att');
-                if (att != null) _c.addCustomerAttachment(att);
-              },
+              onAddAttachment: _openAttachmentsSheet,
               onOpenPrintMenu: _openPrintAndSaveSheet,
             );
           },
@@ -658,3 +920,9 @@ class _AgreementCounterPageState extends State<AgreementCounterPage> {
     );
   }
 }
+
+
+
+
+
+

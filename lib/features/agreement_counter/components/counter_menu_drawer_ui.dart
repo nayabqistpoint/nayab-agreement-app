@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../recycle_bin/recycle_bin_page.dart';
+import '../../recycle_bin/services/recycle_bin_service.dart';
 
 class CounterMenuDrawerUi extends StatelessWidget {
   final int pendingDevicesCount;
@@ -143,6 +145,20 @@ class CounterMenuDrawerUi extends StatelessWidget {
                       onTap: () {
                         Navigator.pop(context);
                         onOpenCustomerDirectory();
+                      },
+                    ),
+                    _tile(
+                      icon: Icons.delete_sweep_outlined,
+                      title: 'ری سائیکل بن (30 دن)',
+                      subtitle: 'حذف شدہ اسٹاک، معاہدات اور پروفائلز بحال کریں',
+                      badge: RecycleBinService.totalDeletedCount(),
+                      iconColor: Colors.brown.shade700,
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const RecycleBinPage()),
+                        );
                       },
                     ),
                     const Divider(),

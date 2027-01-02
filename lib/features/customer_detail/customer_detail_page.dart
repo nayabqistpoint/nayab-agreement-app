@@ -106,6 +106,115 @@ class _CustomerDetailPageState extends State<CustomerDetailPage> {
     );
   }
 
+  Widget _buildSupplierStockCard(Map<String, dynamic> item) {
+    final id = item['id']?.toString() ?? '';
+    final name = item['itemName']?.toString() ?? 'موبائل / آئٹم';
+    final imei = (item['imeiNo']?.toString() ?? '').isNotEmpty
+        ? item['imeiNo'].toString()
+        : (item['serialNo']?.toString() ?? '');
+    final purchase = item['purchasePrice']?.toString() ?? '0';
+    final sale = item['salePrice']?.toString() ?? '0';
+    final status = (item['status']?.toString() ?? 'AVAILABLE').toUpperCase();
+    final soldToName = item['soldToName']?.toString() ?? '';
+    final soldToCnic = item['soldToCnic']?.toString() ?? '';
+    final soldPlan = item['soldPlanSummary']?.toString() ?? '';
+    final reservedInfo = item['reservedCustomerInfo']?.toString() ?? '';
+
+    Color badgeBg = Colors.green.shade100;
+    Color badgeText = Colors.green.shade900;
+    String statusText = 'اسٹاک میں موجود';
+    if (status == 'SOLD') {
+      badgeBg = Colors.indigo.shade100;
+      badgeText = Colors.indigo.shade900;
+      statusText = 'فروخت شدہ';
+    } else if (status == 'RESERVED') {
+      badgeBg = Colors.orange.shade100;
+      badgeText = Colors.orange.shade900;
+      statusText = 'بُک شدہ';
+    } else if (status == 'ON_ORDER') {
+      badgeBg = Colors.teal.shade100;
+      badgeText = Colors.teal.shade900;
+      statusText = 'آرڈر پر دستیاب';
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: status == 'SOLD' ? Colors.indigo.shade200 : AppColors.borderLight,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$name ($id)',
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.textDark,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  statusText,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    color: badgeText,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'IMEI / سیریل: ${imei.isNotEmpty ? imei : "درج نہیں"}  •  خرید: Rs. $purchase  •  فروخت: Rs. $sale',
+            style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+          ),
+          if (status == 'SOLD' && soldToName.isNotEmpty) ...[
+            const Divider(height: 12),
+            Text(
+              'فروخت برائے: $soldToName ${soldToCnic.isNotEmpty ? "($soldToCnic)" : ""}',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: Colors.indigo.shade900,
+              ),
+            ),
+            if (soldPlan.isNotEmpty)
+              Text(
+                soldPlan,
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+          ] else if (status == 'RESERVED' && reservedInfo.isNotEmpty) ...[
+            const Divider(height: 12),
+            Text(
+              'بُک شدہ کسٹمر: $reservedInfo',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: Colors.orange.shade900,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -114,7 +223,7 @@ class _CustomerDetailPageState extends State<CustomerDetailPage> {
         backgroundColor: AppColors.backgroundLight,
         appBar: AppBar(
           title: const Text(
-            'مکمل کسٹمر پروفائل و معاہدات',
+            'مکمل پروفائل و ٹریک ریکارڈ',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
           ),
           backgroundColor: AppColors.primaryEmerald,
@@ -139,9 +248,58 @@ class _CustomerDetailPageState extends State<CustomerDetailPage> {
                 ),
               );
             }
+            if (_controller.isSupplierProfile) {
+              return ValueListenableBuilder(
+                valueListenable: HiveBoxManager.listenToBox(BoxNames.stockBox),
+                builder: (context, stockBox, _) {
+                  final items = _controller.supplierStockItems;
+                  final avail = items.where((i) => (i['status']?.toString() ?? 'AVAILABLE').toUpperCase() == 'AVAILABLE').length;
+                  final sold = items.where((i) => (i['status']?.toString() ?? '').toUpperCase() == 'SOLD').length;
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        CustomerDetailHeaderUi(customer: customer),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            const Icon(Icons.inventory_2_outlined, size: 19, color: AppColors.primaryEmerald),
+                            const SizedBox(width: 6),
+                            Text(
+                              'سپلائر اسٹاک ٹریک ریکارڈ (کل: ${items.length} | موجود: $avail | فروخت شدہ: $sold)',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 14.5,
+                                color: AppColors.textDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        if (items.isEmpty)
+                          Container(
+                            padding: const EdgeInsets.all(24),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Text(
+                              'اس سپلائر کے نام سے ابھی تک کوئی اسٹاک درج نہیں ملا۔',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.black54),
+                            ),
+                          )
+                        else
+                          ...items.map(_buildSupplierStockCard),
+                      ],
+                    ),
+                  );
+                },
+              );
+            }
             return ValueListenableBuilder(
-              valueListenable:
-                  HiveBoxManager.listenToBox(BoxNames.customerDealsBox),
+              valueListenable: HiveBoxManager.listenToBox(BoxNames.customerDealsBox),
               builder: (context, dealsBox, child) {
                 final deals = _controller.deals;
                 return SingleChildScrollView(

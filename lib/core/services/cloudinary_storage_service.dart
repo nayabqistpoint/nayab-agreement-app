@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -138,4 +139,72 @@ class CloudinaryStorageService {
       customPublicId: '${photoType}_${DateTime.now().millisecondsSinceEpoch}',
     );
   }
+
+  static Uri get _autoUploadUri =>
+      Uri.parse('https://api.cloudinary.com/v1_1/$cloudName/auto/upload');
+
+  static Future<String?> uploadMediaBytes({
+    required Uint8List bytes,
+    required String fileName,
+    required String folder,
+  }) async {
+    try {
+      final request = http.MultipartRequest('POST', _autoUploadUri);
+      request.fields['upload_preset'] = uploadPreset;
+      request.fields['folder'] = folder;
+      request.files.add(
+        http.MultipartFile.fromBytes('file', bytes, filename: fileName),
+      );
+      final streamedResponse = await request.send();
+      final responseBody = await streamedResponse.stream.bytesToString();
+      if (streamedResponse.statusCode == 200 || streamedResponse.statusCode == 201) {
+        final decoded = jsonDecode(responseBody) as Map<String, dynamic>;
+        final secureUrl = decoded['secure_url']?.toString();
+        debugPrint('☁️ Cloudinary Media اپلوڈ کامیاب [$folder]: $secureUrl');
+        return secureUrl;
+      } else {
+        debugPrint('❌ Cloudinary Media ناکام (${streamedResponse.statusCode}): $responseBody');
+        return null;
+      }
+    } catch (e) {
+      debugPrint('❌ Cloudinary Media Exception: $e');
+      return null;
+    }
+  }
+
+  static Future<String?> uploadMediaFile({
+    required String filePath,
+    required String folder,
+    String? customFileName,
+  }) async {
+    if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
+      return filePath;
+    }
+    try {
+      if (filePath.startsWith('data:')) {
+        final commaIdx = filePath.indexOf(',');
+        if (commaIdx == -1) return null;
+        final header = filePath.substring(0, commaIdx);
+        final ext = header.contains('pdf')
+            ? 'pdf'
+            : (header.contains('audio') ? 'm4a' : (header.contains('video') ? 'mp4' : 'jpg'));
+        final bytes = base64Decode(filePath.substring(commaIdx + 1));
+        return await uploadMediaBytes(
+          bytes: bytes,
+          fileName: customFileName ?? 'media_${DateTime.now().millisecondsSinceEpoch}.$ext',
+          folder: folder,
+        );
+      }
+      if (kIsWeb) return null;
+      final file = File(filePath);
+      if (!await file.exists()) return null;
+      final bytes = await file.readAsBytes();
+      final name = customFileName ?? file.uri.pathSegments.last;
+      return await uploadMediaBytes(bytes: bytes, fileName: name, folder: folder);
+    } catch (e) {
+      debugPrint('❌ uploadMediaFile Exception: $e');
+      return null;
+    }
+  }
 }
+

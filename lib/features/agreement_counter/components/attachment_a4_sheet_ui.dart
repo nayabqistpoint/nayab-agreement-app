@@ -1,13 +1,16 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:printing/printing.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/portable_image_ui.dart';
 
-class AttachmentA4SheetUi extends StatelessWidget {
+class AttachmentA4SheetUi extends StatefulWidget {
   final String imagePath;
   final int attachmentIndex;
   final int totalAttachments;
   final Map<String, String> fieldValues;
-
   const AttachmentA4SheetUi({
     super.key,
     required this.imagePath,
@@ -17,17 +20,57 @@ class AttachmentA4SheetUi extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final custName = fieldValues['کسٹمر کا نام']?.trim() ?? '';
-    final custCnic = fieldValues['شناختی کارڈ']?.trim() ?? '';
-    final today = DateTime.now().toIso8601String().split('T').first;
+  State<AttachmentA4SheetUi> createState() => _AttachmentA4SheetUiState();
+}
 
+class _AttachmentA4SheetUiState extends State<AttachmentA4SheetUi> {
+  Future<List<Uint8List>>? _pdfPagesFuture;
+
+  bool get _isPdf {
+    final lower = widget.imagePath.toLowerCase();
+    return lower.endsWith('.pdf') || lower.startsWith('data:application/pdf');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isPdf) _pdfPagesFuture = _renderAllPdfPages(widget.imagePath);
+  }
+
+  @override
+  void didUpdateWidget(covariant AttachmentA4SheetUi oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imagePath != widget.imagePath) {
+      _pdfPagesFuture = _isPdf ? _renderAllPdfPages(widget.imagePath) : null;
+    }
+  }
+
+  Future<List<Uint8List>> _renderAllPdfPages(String pathOrData) async {
+    final List<Uint8List> pages = [];
+    try {
+      Uint8List pdfBytes;
+      if (pathOrData.startsWith('data:application/pdf')) {
+        final idx = pathOrData.indexOf(',');
+        if (idx == -1) return pages;
+        pdfBytes = base64Decode(pathOrData.substring(idx + 1));
+      } else {
+        if (kIsWeb) return pages;
+        pdfBytes = await File(pathOrData).readAsBytes();
+      }
+      await for (final page in Printing.raster(pdfBytes, dpi: 150)) {
+        pages.add(await page.toPng());
+      }
+    } catch (_) {}
+    return pages;
+  }
+
+  Widget _a4Frame(Widget child) {
     return FittedBox(
       fit: BoxFit.contain,
       child: Container(
         width: 595.0,
         height: 842.0,
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(4),
@@ -35,51 +78,52 @@ class AttachmentA4SheetUi extends StatelessWidget {
             BoxShadow(color: Colors.black26, blurRadius: 12, offset: Offset(0, 4)),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'نایاب قسط پوائنٹ — اضافی ثبوت / منسلک دستاویز ($attachmentIndex از $totalAttachments)',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: AppColors.primaryEmerald,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'نام: ${custName.isNotEmpty ? custName : "__________"}   |   CNIC: ${custCnic.isNotEmpty ? custCnic : "__________"}   |   تاریخ: $today',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.black87),
-            ),
-            const Divider(height: 18, thickness: 1.4, color: Colors.black54),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.black45, width: 1.2),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: PortableImageUi(
-                    pathOrUrl: imagePath,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'دستخط / انگوٹھا خریدار: ______________________        تصدیق کردہ نایاب قسط پوائنٹ: ______________________',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
+        child: child,
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isPdf) {
+      return _a4Frame(
+        PortableImageUi(
+          pathOrUrl: widget.imagePath,
+          fit: BoxFit.contain,
+        ),
+      );
+    }
+
+    return FutureBuilder<List<Uint8List>>(
+      future: _pdfPagesFuture,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return _a4Frame(
+            const Center(
+              child: CircularProgressIndicator(color: AppColors.primaryEmerald),
+            ),
+          );
+        }
+        final pages = snap.data ?? const [];
+        if (pages.isEmpty) {
+          return _a4Frame(
+            const Center(
+              child: Icon(Icons.picture_as_pdf_rounded, size: 70, color: Colors.red),
+            ),
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(pages.length, (i) {
+            return Padding(
+              padding: EdgeInsets.only(bottom: i == pages.length - 1 ? 0 : 8.0),
+              child: _a4Frame(
+                Image.memory(pages[i], fit: BoxFit.contain),
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }

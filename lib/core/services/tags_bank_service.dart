@@ -6,7 +6,47 @@ typedef TagRawMap = Map<String, dynamic>;
 class TagsBankService {
   static Future<void> seedDefaultTagsIfEmpty() async {
     final box = HiveBoxManager.getBox(BoxNames.tagsBox);
-    if (box.isNotEmpty) return;
+    if (box.isNotEmpty) {
+      if (!box.containsKey('pos_todayDate')) {
+        final now = TimeStatusService.nowUtcIso();
+        final tItem = TagBankItemModel(
+          id: 'pos_todayDate',
+          urduName: 'آج کی تاریخ',
+          source: TagSourceType.pos,
+          rawKey: 'todayDate',
+          isEnabled: true,
+          valueTranslations: const {},
+          isSynced: false,
+          updatedAt: now,
+        );
+        final tMap = tItem.toMap();
+        tMap['sortOrder'] = box.length;
+        await HiveBoxManager.putBatch(
+          boxName: BoxNames.tagsBox,
+          entries: {'pos_todayDate': tMap},
+        );
+      }
+      if (!box.containsKey('pos_createdAt')) {
+        final now = TimeStatusService.nowUtcIso();
+        final item = TagBankItemModel(
+          id: 'pos_createdAt',
+          urduName: 'تاریخ ڈیل',
+          source: TagSourceType.pos,
+          rawKey: 'createdAt',
+          isEnabled: true,
+          valueTranslations: const {},
+          isSynced: false,
+          updatedAt: now,
+        );
+        final map = item.toMap();
+        map['sortOrder'] = box.length;
+        await HiveBoxManager.putBatch(
+          boxName: BoxNames.tagsBox,
+          entries: {'pos_createdAt': map},
+        );
+      }
+      return;
+    }
     final now = TimeStatusService.nowUtcIso();
     final TagRawMap initialEntries = {};
     int orderCounter = 0;
@@ -114,6 +154,7 @@ class TagsBankService {
     addSeed('cst_witness1', 'گواہ 1 کا نام', TagSourceType.custom);
     addSeed('cst_witness2', 'گواہ 2 کا نام', TagSourceType.custom);
     addSeed('cst_dueDate', 'تاریخ ادائیگی', TagSourceType.custom);
+    addSeed('pos_createdAt', 'تاریخ ڈیل', TagSourceType.pos, rawKey: 'createdAt');
     await HiveBoxManager.putBatch(
       boxName: BoxNames.tagsBox,
       entries: initialEntries,
@@ -230,7 +271,7 @@ class TagsBankService {
       if (raw is Map && raw.containsKey('urduName')) {
         final map = TagRawMap.from(raw);
         if (map['isDeleted'] == true) continue;
-        if (map['isEnabled'] == false) continue;
+        if (map['isEnabled'] == false || key.toString() == 'pos_todayDate') continue;
         final name = map['urduName']?.toString().trim() ?? '';
         if (name.isEmpty) continue;
         rawList.add(map);
@@ -321,6 +362,8 @@ class TagsBankService {
         valStr = '$valStr ماہ';
       } else if (k == 'warranty' && !valStr.contains('ماہ')) {
         valStr = '$valStr ماہ';
+      } else if (k == 'createdAt' && valStr.contains('T')) {
+        valStr = valStr.split('T').first;
       }
       translated[rule.urduName] = valStr;
     }

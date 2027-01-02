@@ -114,6 +114,7 @@ class PosPendingOrdersService {
     }
     for (final k in ['customerCnicFrontUrl', 'customerCnicBackUrl', 'guarantorCnicFrontUrl', 'guarantorCnicBackUrl']) { final v = order[k]?.toString().trim() ?? ''; if (v.isNotEmpty && v != 'null') mappedFields['_$k'] = v; }
     if (mappedFields.isEmpty) return;
+    await HiveBoxManager.getBox(BoxNames.agreementDraftBox).clear();
     await HiveBoxManager.putBatch(
       boxName: BoxNames.agreementDraftBox,
       entries: {
@@ -171,6 +172,34 @@ class PosPendingOrdersService {
     }
   }
 
+  static Future<void> softDeleteOrder(String orderId) async {
+    if (orderId.trim().isEmpty) return;
+    final box = HiveBoxManager.getBox(BoxNames.shopOrdersBox);
+    final raw = box.get(orderId);
+    if (raw is Map) {
+      final now = TimeStatusService.nowUtcIso();
+      final updated = PosOrderRecord.from(raw);
+      updated['isDeleted'] = true;
+      updated['updatedAt'] = now;
+      updated['isSynced'] = false;
+      await HiveBoxManager.putBatch(
+        boxName: BoxNames.shopOrdersBox,
+        entries: {orderId: updated},
+      );
+      final draftBox = HiveBoxManager.getBox(BoxNames.agreementDraftBox);
+      if (draftBox.get('activePosOrderId')?.toString() == orderId) {
+        await HiveBoxManager.putBatch(
+          boxName: BoxNames.agreementDraftBox,
+          entries: {
+            'fieldValues': <String, String>{},
+            'activePosOrderId': null,
+            'updatedAt': now,
+            'isSynced': false,
+          },
+        );
+      }
+    }
+  }
   static Future<void> releaseStockReservation({
     required String stockId,
     required String imei,

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/clickable_phone_link_ui.dart';
 import '../../../core/widgets/portable_image_ui.dart';
 import '../pos_order_full_profile_page.dart';
 import '../services/order_invoice_calculator_service.dart';
+import '../../customer_detail/args/customer_detail_args.dart';
+import '../../customer_detail/customer_detail_page.dart';
+import '../services/cnic_history_matcher_service.dart';
 import '../services/pos_pending_orders_service.dart';
 class PosPendingOrderCardUi extends StatelessWidget {
   final PosOrderRecord order;
@@ -47,7 +51,7 @@ class PosPendingOrderCardUi extends StatelessWidget {
       ),
     );
   }
-  Widget _buildPersonFullRow({
+  Widget _buildPersonFullRow(BuildContext context, {
     required String roleLabel,
     required String name,
     required String cnic,
@@ -113,14 +117,64 @@ class PosPendingOrderCardUi extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  'CNIC: ${cnic.isNotEmpty ? cnic : "درج نہیں"}  |  فون: $phone',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: accentColor,
-                  ),
+                                Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'CNIC: ${cnic.isNotEmpty ? cnic : "درج نہیں"}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: accentColor,
+                      ),
+                    ),
+                    ClickablePhoneLinkUi(
+                      phone: phone,
+                      prefixLabel: 'فون:',
+                      fontSize: 12.5,
+                      color: accentColor,
+                    ),
+                  ],
                 ),
+                (() {
+                  final hist = CnicHistoryMatcherService.matchByCnic(cnic);
+                  if (hist == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: InkWell(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => CustomerDetailPage(
+                            args: CustomerDetailArgs(
+                              customerId: hist.profileId,
+                              customerCnic: hist.cnic,
+                            ),
+                          ),
+                        ),
+                      ),
+                      borderRadius: BorderRadius.circular(5),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: AppColors.errorRed, width: 1.4),
+                        ),
+                        child: Text(
+                          '⚠️ ${hist.summaryLabel} — پروفائل کھولیں',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.errorRed,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                })(),
               ],
             ),
           ),
@@ -258,16 +312,24 @@ class PosPendingOrderCardUi extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3.5),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
+                        color: const Color(0xFFFEF2F2),
                         borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: AppColors.errorRed, width: 1.1),
                       ),
-                      child: const Text(
-                        'ہٹایا گیا',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.black87,
-                        ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.cancel_outlined, size: 13.5, color: AppColors.errorRed),
+                          SizedBox(width: 3),
+                          Text(
+                            'مسترد',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.errorRed,
+                            ),
+                          ),
+                        ],
                       ),
                     )
                   else
@@ -280,7 +342,7 @@ class PosPendingOrderCardUi extends StatelessWidget {
                         border: Border.all(color: AppColors.pendingOrange),
                       ),
                       child: Text(
-                        'زیرِ التواء',
+                        'زیر التواء',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w900,
@@ -288,6 +350,26 @@ class PosPendingOrderCardUi extends StatelessWidget {
                         ),
                       ),
                     ),
+                  const SizedBox(width: 4),
+                  InkWell(
+                    onTap: () => PosPendingOrdersService.softDeleteOrder(
+                      order['id']?.toString() ?? '',
+                    ),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Colors.red.shade200),
+                      ),
+                      child: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 16.5,
+                        color: AppColors.errorRed,
+                      ),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -371,7 +453,7 @@ class PosPendingOrderCardUi extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 8),
-              _buildPersonFullRow(
+              _buildPersonFullRow(context,
                 roleLabel: 'خریدار',
                 name: customer,
                 cnic: cnic,
@@ -381,7 +463,7 @@ class PosPendingOrderCardUi extends StatelessWidget {
               ),
               if (hasGuarantor) ...[
                 const SizedBox(height: 6),
-                _buildPersonFullRow(
+                _buildPersonFullRow(context,
                   roleLabel: 'ضامن',
                   name: guarantor,
                   cnic: guarantorCnic,
@@ -476,3 +558,4 @@ class PosPendingOrderCardUi extends StatelessWidget {
     );
   }
 }
+

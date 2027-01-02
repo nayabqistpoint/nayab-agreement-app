@@ -4,19 +4,20 @@ import '../../../core/models/customer_deal_model.dart';
 import '../../../core/models/customer_profile_model.dart';
 import '../../../core/time/time_status_service.dart';
 
+typedef DetailMap = Map<String, dynamic>;
+typedef DetailList = List<DetailMap>;
+
 class CustomerDetailService {
   static CustomerProfileModel? getProfileById(String customerId) {
     final box = HiveBoxManager.getBox(BoxNames.customersBox);
     final raw = box.get(customerId);
     if (raw is Map) {
-      final profile =
-          CustomerProfileModel.fromMap(Map<String, dynamic>.from(raw));
+      final profile = CustomerProfileModel.fromMap(Map<String, dynamic>.from(raw));
       if (!profile.isDeleted) return profile;
     }
     return null;
   }
 
-  /// متعلقہ شناختی کارڈ (بطور خریدار یا بطور ضامن) سے منسلک تمام معاہدات نکالنا
   static List<CustomerDealModel> getDealsByCnic(String cnic) {
     final cleanCnic = cnic.replaceAll('-', '').trim();
     if (cleanCnic.isEmpty) return [];
@@ -40,6 +41,57 @@ class CustomerDetailService {
     return deals;
   }
 
+    static DetailList getStockItemsBySupplier(CustomerProfileModel supplier) {
+    final stockBox = HiveBoxManager.getBox(BoxNames.stockBox);
+    final nameQ = supplier.fullName.trim().toLowerCase();
+    final phoneQ = supplier.phone.replaceAll(RegExp(r'[^0-9]'), '').trim();
+    final DetailList result = [];
+
+    for (final key in stockBox.keys) {
+      final raw = stockBox.get(key);
+      if (raw is! Map) continue;
+      final item = Map<String, dynamic>.from(raw);
+      if (item['isDeleted'] == true) continue;
+      final sInfo = (item['supplierInfo']?.toString() ?? '').trim();
+      if (sInfo.isEmpty) continue;
+      final sLower = sInfo.toLowerCase();
+      final sDigits = sInfo.replaceAll(RegExp(r'[^0-9]'), '');
+
+      final bool matchPhone = phoneQ.isNotEmpty && sDigits.contains(phoneQ);
+      final bool matchName = nameQ.isNotEmpty && sLower.contains(nameQ);
+      if (matchPhone || matchName) {
+        item['id'] = item['id']?.toString() ?? key.toString();
+        result.add(item);
+      }
+    }
+    final seenIds = result.map((e) => e['id']?.toString() ?? '').toSet();
+    final dealsBox = HiveBoxManager.getBox(BoxNames.customerDealsBox);
+    for (final key in dealsBox.keys) {
+      final rawDeal = dealsBox.get(key);
+      if (rawDeal is! Map) continue;
+      final deal = CustomerDealModel.fromMap(rawDeal);
+      if (deal.isDeleted) continue;
+      for (final st in deal.rawStockSnapshots) {
+        final sid = st['id']?.toString() ?? st['stockId']?.toString() ?? '';
+        if (sid.isNotEmpty && seenIds.contains(sid)) continue;
+        final sInfo = (st['supplierInfo']?.toString() ?? '').trim();
+        if (sInfo.isEmpty) continue;
+        final sLower = sInfo.toLowerCase();
+        final sDigits = sInfo.replaceAll(RegExp(r'[^0-9]'), '');
+        final bool matchPhone = phoneQ.isNotEmpty && sDigits.contains(phoneQ);
+        final bool matchName = nameQ.isNotEmpty && sLower.contains(nameQ);
+        if (matchPhone || matchName) {
+          final copy = DetailMap.from(st);
+          copy['id'] = sid;
+          result.add(copy);
+          if (sid.isNotEmpty) seenIds.add(sid);
+        }
+      }
+    }
+    result.sort((a, b) => (b['updatedAt']?.toString() ?? '').compareTo(a['updatedAt']?.toString() ?? ''));
+    return result;
+  }
+
   static Future<void> deleteSingleDeal(String dealId) async {
     final box = HiveBoxManager.getBox(BoxNames.customerDealsBox);
     final raw = box.get(dealId);
@@ -55,8 +107,7 @@ class CustomerDetailService {
     }
   }
 
-  static Future<void> deleteProfileAndDeals(
-      String customerId, String cnic) async {
+  static Future<void> deleteProfileAndDeals(String customerId, String cnic) async {
     final now = TimeStatusService.nowUtcIso();
     final custBox = HiveBoxManager.getBox(BoxNames.customersBox);
     final rawCust = custBox.get(customerId);
@@ -77,8 +128,7 @@ class CustomerDetailService {
       final rawDeal = dealsBox.get(key);
       if (rawDeal is Map) {
         final dMap = Map<String, dynamic>.from(rawDeal);
-        final dCnic =
-            (dMap['customerCnic']?.toString() ?? '').replaceAll('-', '').trim();
+        final dCnic = (dMap['customerCnic']?.toString() ?? '').replaceAll('-', '').trim();
         if (dCnic == cleanCnic) {
           dMap['isDeleted'] = true;
           dMap['isSynced'] = false;
@@ -100,9 +150,21 @@ class CustomerDetailService {
     bool asLegalNotice = false,
   }) async {
     final fields = Map<String, String>.from(deal.snapshotFieldValues);
+    if (deal.rawOrderSnapshot.isNotEmpty) {
+      final translated = Map<String, dynamic>.from(deal.rawOrderSnapshot);
+      translated.forEach((k, v) {
+        if (v != null && v is! List && v is! Map) {
+          final valStr = v.toString().trim();
+          if (valStr.isNotEmpty && valStr != 'null') {
+            fields.putIfAbsent(k.toString(), () => valStr);
+          }
+        }
+      });
+    }
     fields['تاریخ ڈیل'] = deal.createdAt.split('T').first;
+    // Clear previous counter draft fields first so every loaded deal starts from zero stage
     final Map<String, dynamic> draftEntries = {
-      'fieldValues': fields,
+      'fieldValues': Map<String, String>.from(fields),
       'customerCnic': deal.customerCnic,
       'phone': deal.snapshotFieldValues['رابطہ نمبر'] ?? '',
       'activePosOrderId': null,
@@ -116,9 +178,11 @@ class CustomerDetailService {
       draftEntries['paperSize'] = 'Legal';
       draftEntries['fontSize'] = 14.0;
     }
+    await HiveBoxManager.getBox(BoxNames.agreementDraftBox).clear();
     await HiveBoxManager.putBatch(
       boxName: BoxNames.agreementDraftBox,
       entries: draftEntries,
     );
   }
 }
+

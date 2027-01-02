@@ -9,6 +9,7 @@ import '../../../core/models/customer_profile_model.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/services/cloudinary_storage_service.dart';
 import '../../../core/time/time_status_service.dart';
+import '../../../core/widgets/clickable_phone_link_ui.dart';
 import '../../../core/widgets/portable_image_ui.dart';
 import 'customer_media_viewer_modal_ui.dart';
 
@@ -257,14 +258,7 @@ class CustomerDetailHeaderUi extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                'CNIC: ${customer.cnic}  |  فون: ${customer.phone}',
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primaryEmerald,
-                ),
-              ),
+              Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('CNIC: ${customer.cnic}', style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: AppColors.primaryEmerald)), ClickablePhoneLinkUi(phone: customer.phone, prefixLabel: 'فون:', fontSize: 14.5, color: AppColors.primaryEmerald)]),
               const Divider(height: 16),
               Row(
                 children: [

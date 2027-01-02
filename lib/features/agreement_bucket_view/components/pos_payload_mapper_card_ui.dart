@@ -1,3 +1,4 @@
+import '../../../sync/push/pos_atomic_push_service.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/box_names.dart';
@@ -29,6 +30,7 @@ class _PosPayloadMapperCardUiState extends State<PosPayloadMapperCardUi> {
   final Map<String, Map<String, String>> _translationsMap = {};
 
   static const Map<String, String> _knownUrduHints = {
+    'createdAt': 'تاریخ ڈیل',
     'supplierInfo': 'سپلائر',
     'purchasePrice': 'قیمت خرید',
     'soldToName': 'خریدار کا نام',
@@ -392,6 +394,7 @@ class _PosPayloadMapperCardUiState extends State<PosPayloadMapperCardUi> {
       boxName: BoxNames.tagsBox,
       entries: batchEntries,
     );
+    await PosAtomicPushService.pushAllUnsynced();
 
     widget.onRulesSaved();
     if (!mounted) return;
@@ -525,10 +528,30 @@ class _PosPayloadMapperCardUiState extends State<PosPayloadMapperCardUi> {
                             value: isEnabled,
                             activeColor: AppColors.primaryEmerald,
                             visualDensity: VisualDensity.compact,
-                            onChanged: (val) {
+                            onChanged: (val) async {
+                              final nextVal = val ?? false;
                               setState(() {
-                                _enabledStates[key] = val ?? false;
+                                _enabledStates[key] = nextVal;
                               });
+                              final now = TimeStatusService.nowUtcIso();
+                              final newName = _nameControllers[key]?.text.trim() ?? item.urduName;
+                              final trans = _translationsMap[key] ?? item.valueTranslations;
+                              final updated = TagBankItemModel(
+                                id: item.id,
+                                urduName: newName.isNotEmpty ? newName : item.urduName,
+                                source: TagSourceType.pos,
+                                rawKey: item.rawKey,
+                                isEnabled: nextVal,
+                                valueTranslations: trans,
+                                isSynced: false,
+                                updatedAt: now,
+                              );
+                              await HiveBoxManager.putBatch(
+                                boxName: BoxNames.tagsBox,
+                                entries: {updated.id: updated.toMap()},
+                              );
+                              widget.onRulesSaved();
+                              PosAtomicPushService.pushAllUnsynced();
                             },
                           ),
                           Expanded(

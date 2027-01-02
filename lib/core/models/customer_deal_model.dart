@@ -1,3 +1,6 @@
+typedef DataMap = Map<String, dynamic>;
+typedef DataList = List<DataMap>;
+
 class CustomerDealModel {
   final String id;
   final String customerCnic;
@@ -10,10 +13,16 @@ class CustomerDealModel {
   final String duration;
   final List<String> bundledTemplates;
   final Map<String, String> snapshotFieldValues;
+  final DataMap rawOrderSnapshot;
+  final DataList rawStockSnapshots;
   final String? deliveryPhotoPath;
   final String? signedDocPhotoPath;
   final List<String> deliveryPhotoPaths;
   final List<String> signedDocPhotoPaths;
+  final List<String> audioPaths;
+  final List<String> videoPaths;
+  final List<String> attachmentPaths;
+  final DataMap attachmentEdits;
   final String createdAt;
   final String updatedAt;
   final bool isSynced;
@@ -31,24 +40,36 @@ class CustomerDealModel {
     required this.duration,
     required this.bundledTemplates,
     required this.snapshotFieldValues,
+    DataMap? rawOrderSnapshot,
+    DataList? rawStockSnapshots,
     this.deliveryPhotoPath,
     this.signedDocPhotoPath,
     List<String>? deliveryPhotoPaths,
     List<String>? signedDocPhotoPaths,
+    List<String>? audioPaths,
+    List<String>? videoPaths,
+    List<String>? attachmentPaths,
+    DataMap? attachmentEdits,
     required this.createdAt,
     required this.updatedAt,
     this.isSynced = false,
     this.isDeleted = false,
-  })  : deliveryPhotoPaths = deliveryPhotoPaths ??
+  })  : rawOrderSnapshot = rawOrderSnapshot ?? const {},
+        rawStockSnapshots = rawStockSnapshots ?? const [],
+        deliveryPhotoPaths = deliveryPhotoPaths ??
             (deliveryPhotoPath != null && deliveryPhotoPath.trim().isNotEmpty
                 ? [deliveryPhotoPath.trim()]
                 : []),
+        audioPaths = audioPaths ?? const [],
+        videoPaths = videoPaths ?? const [],
+        attachmentPaths = attachmentPaths ?? const [],
+        attachmentEdits = attachmentEdits ?? const {},
         signedDocPhotoPaths = signedDocPhotoPaths ??
             (signedDocPhotoPath != null && signedDocPhotoPath.trim().isNotEmpty
                 ? [signedDocPhotoPath.trim()]
                 : []);
 
-  Map<String, dynamic> toMap() {
+  DataMap toMap() {
     return {
       'id': id,
       'customerCnic': customerCnic,
@@ -61,12 +82,20 @@ class CustomerDealModel {
       'duration': duration,
       'bundledTemplates': bundledTemplates,
       'snapshotFieldValues': snapshotFieldValues,
-      'deliveryPhotoPath':
-          deliveryPhotoPaths.isNotEmpty ? deliveryPhotoPaths.first : deliveryPhotoPath,
-      'signedDocPhotoPath':
-          signedDocPhotoPaths.isNotEmpty ? signedDocPhotoPaths.first : signedDocPhotoPath,
+      'rawOrderSnapshot': rawOrderSnapshot,
+      'rawStockSnapshots': rawStockSnapshots,
+      'deliveryPhotoPath': deliveryPhotoPaths.isNotEmpty
+          ? deliveryPhotoPaths.first
+          : deliveryPhotoPath,
+      'signedDocPhotoPath': signedDocPhotoPaths.isNotEmpty
+          ? signedDocPhotoPaths.first
+          : signedDocPhotoPath,
       'deliveryPhotoPaths': deliveryPhotoPaths,
       'signedDocPhotoPaths': signedDocPhotoPaths,
+      'audioPaths': audioPaths,
+      'videoPaths': videoPaths,
+      'attachmentPaths': attachmentPaths,
+      'attachmentEdits': attachmentEdits,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
       'isSynced': isSynced,
@@ -77,7 +106,6 @@ class CustomerDealModel {
   factory CustomerDealModel.fromMap(Map<dynamic, dynamic> map) {
     final singleDeliv = map['deliveryPhotoPath']?.toString();
     final singleSigned = map['signedDocPhotoPath']?.toString();
-
     final List<String> delivList = map['deliveryPhotoPaths'] is List
         ? (map['deliveryPhotoPaths'] as List)
             .map((e) => e.toString())
@@ -86,7 +114,6 @@ class CustomerDealModel {
         : (singleDeliv != null && singleDeliv.trim().isNotEmpty
             ? [singleDeliv.trim()]
             : []);
-
     final List<String> signedList = map['signedDocPhotoPaths'] is List
         ? (map['signedDocPhotoPaths'] as List)
             .map((e) => e.toString())
@@ -95,6 +122,19 @@ class CustomerDealModel {
         : (singleSigned != null && singleSigned.trim().isNotEmpty
             ? [singleSigned.trim()]
             : []);
+
+    final DataMap parsedRawOrder = map['rawOrderSnapshot'] is Map
+        ? DataMap.from(map['rawOrderSnapshot'] as Map)
+        : const {};
+
+    final DataList parsedRawStocks = [];
+    if (map['rawStockSnapshots'] is List) {
+      for (final s in (map['rawStockSnapshots'] as List)) {
+        if (s is Map) {
+          parsedRawStocks.add(DataMap.from(s));
+        }
+      }
+    }
 
     return CustomerDealModel(
       id: map['id']?.toString() ?? '',
@@ -112,11 +152,25 @@ class CustomerDealModel {
       snapshotFieldValues: map['snapshotFieldValues'] != null
           ? Map<String, String>.from(map['snapshotFieldValues'])
           : {},
+      rawOrderSnapshot: parsedRawOrder,
+      rawStockSnapshots: parsedRawStocks,
       deliveryPhotoPath: delivList.isNotEmpty ? delivList.first : singleDeliv,
       signedDocPhotoPath:
           signedList.isNotEmpty ? signedList.first : singleSigned,
       deliveryPhotoPaths: delivList,
       signedDocPhotoPaths: signedList,
+      audioPaths: map['audioPaths'] is List
+          ? (map['audioPaths'] as List).map((e) => e.toString()).toList()
+          : const [],
+      videoPaths: map['videoPaths'] is List
+          ? (map['videoPaths'] as List).map((e) => e.toString()).toList()
+          : const [],
+      attachmentPaths: map['attachmentPaths'] is List
+          ? (map['attachmentPaths'] as List).map((e) => e.toString()).toList()
+          : const [],
+      attachmentEdits: map['attachmentEdits'] is Map
+          ? DataMap.from(map['attachmentEdits'])
+          : const {},
       createdAt: map['createdAt']?.toString() ?? '',
       updatedAt: map['updatedAt']?.toString() ?? '',
       isSynced: map['isSynced'] as bool? ?? false,
@@ -125,10 +179,16 @@ class CustomerDealModel {
   }
 
   CustomerDealModel copyWith({
+    DataMap? rawOrderSnapshot,
+    DataList? rawStockSnapshots,
     String? deliveryPhotoPath,
     String? signedDocPhotoPath,
     List<String>? deliveryPhotoPaths,
     List<String>? signedDocPhotoPaths,
+    List<String>? audioPaths,
+    List<String>? videoPaths,
+    List<String>? attachmentPaths,
+    DataMap? attachmentEdits,
     String? updatedAt,
     bool? isSynced,
   }) {
@@ -146,6 +206,8 @@ class CustomerDealModel {
       duration: duration,
       bundledTemplates: bundledTemplates,
       snapshotFieldValues: snapshotFieldValues,
+      rawOrderSnapshot: rawOrderSnapshot ?? this.rawOrderSnapshot,
+      rawStockSnapshots: rawStockSnapshots ?? this.rawStockSnapshots,
       deliveryPhotoPath: nextDelivList.isNotEmpty
           ? nextDelivList.first
           : (deliveryPhotoPath ?? this.deliveryPhotoPath),
@@ -154,6 +216,10 @@ class CustomerDealModel {
           : (signedDocPhotoPath ?? this.signedDocPhotoPath),
       deliveryPhotoPaths: nextDelivList,
       signedDocPhotoPaths: nextSignedList,
+      audioPaths: audioPaths ?? this.audioPaths,
+      videoPaths: videoPaths ?? this.videoPaths,
+      attachmentPaths: attachmentPaths ?? this.attachmentPaths,
+      attachmentEdits: attachmentEdits ?? this.attachmentEdits,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       isSynced: isSynced ?? this.isSynced,

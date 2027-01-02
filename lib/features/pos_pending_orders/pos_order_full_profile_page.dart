@@ -592,7 +592,7 @@ class _PosOrderFullProfilePageState extends State<PosOrderFullProfilePage> {
                               padding: const EdgeInsets.symmetric(vertical: 13),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
-                            child: const Text('ختم کریں', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                            child: const Text('مسترد کریں', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
                           ),
                         ),
                       ],

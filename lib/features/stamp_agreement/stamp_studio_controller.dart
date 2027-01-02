@@ -27,6 +27,7 @@ class StampStudioController extends ChangeNotifier {
   String? selectedOverlayFieldId;
   String? pendingOverlayTag;
   bool isPendingOverlayStatic = false;
+  bool showRedBox = true;
 
   bool get isOverlayPlacementActive =>
       pendingOverlayTag != null || isPendingOverlayStatic;
@@ -60,6 +61,65 @@ class StampStudioController extends ChangeNotifier {
             )
           : fontSize;
 
+  Future<void> initTemporaryAttachment({
+    required String title,
+    Uint8List? pdfBytes,
+    Uint8List? imageBytes,
+    Map<String, dynamic>? initialEdit,
+  }) async {
+    titleController.text = (initialEdit != null && initialEdit['title'] != null)
+        ? initialEdit['title'].toString()
+        : title;
+    bodyController.text = (initialEdit != null && initialEdit['content'] != null)
+        ? initialEdit['content'].toString()
+        : '';
+    paperSize = (initialEdit != null && initialEdit['paperSize'] != null)
+        ? initialEdit['paperSize'].toString()
+        : 'A4';
+    topMargin = (initialEdit != null && initialEdit['topMargin'] is num)
+        ? (initialEdit['topMargin'] as num).toDouble()
+        : 35.0;
+    subsequentTopMargin = (initialEdit != null && initialEdit['subsequentTopMargin'] is num)
+        ? (initialEdit['subsequentTopMargin'] as num).toDouble()
+        : 35.0;
+    bottomMargin = (initialEdit != null && initialEdit['bottomMargin'] is num)
+        ? (initialEdit['bottomMargin'] as num).toDouble()
+        : 35.0;
+    subsequentBottomMargin = (initialEdit != null && initialEdit['subsequentBottomMargin'] is num)
+        ? (initialEdit['subsequentBottomMargin'] as num).toDouble()
+        : 35.0;
+    sideMargin = (initialEdit != null && initialEdit['sideMargin'] is num)
+        ? (initialEdit['sideMargin'] as num).toDouble()
+        : 25.0;
+    fontSize = (initialEdit != null && initialEdit['fontSize'] is num)
+        ? (initialEdit['fontSize'] as num).toDouble()
+        : 14.0;
+    bodyController.defaultFontSize = fontSize;
+    showRedBox = initialEdit != null && initialEdit['showRedBox'] == true;
+    overlayFields.clear();
+    if (initialEdit != null && initialEdit['overlayFields'] is List) {
+      for (final raw in (initialEdit['overlayFields'] as List)) {
+        if (raw is Map) {
+          overlayFields.add(StampOverlayFieldModel.fromMap(raw));
+        }
+      }
+      StampBoxStyleService.syncFromFields(overlayFields);
+    }
+    if (initialEdit != null && initialEdit['formattingSpans'] is List) {
+      bodyController.formattingSpans = (initialEdit['formattingSpans'] as List)
+          .whereType()
+          .map((e) => StampSpanStyle.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+    if (pdfBytes != null) {
+      pdfService.setLoadedPdf(pdfBytes, title);
+      await pdfService.renderPages(pdfBytes);
+    } else if (imageBytes != null) {
+      pdfService.loadedPdfFileName = title;
+      pdfService.cachedStampPages = [imageBytes];
+    }
+    notifyListeners();
+  }
   void initFromTemplate(String? title) async {
     if (title == null || title.isEmpty) return;
     final data = StampTemplateService.load(title);
@@ -267,6 +327,7 @@ class StampStudioController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void toggleRedBox() { showRedBox = !showRedBox; notifyListeners(); }
   void notify() => notifyListeners();
 
   List<String> paginateText() => StampTemplateService.paginate(
@@ -304,3 +365,4 @@ class StampStudioController extends ChangeNotifier {
     super.dispose();
   }
 }
+

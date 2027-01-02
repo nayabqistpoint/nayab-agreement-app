@@ -34,7 +34,13 @@ class AgreementCounterController extends ChangeNotifier {
 
   List<String> tempDeliveryPhotoPaths = [];
   List<String> tempSignedDocPhotoPaths = [];
+
+
+  List<String> tempAudioPaths = [];
+  List<String> tempVideoPaths = [];
   List<String> customerAttachments = [];
+
+  Map<int, Map<String, dynamic>> temporaryAttachmentEdits = {};
   String? customCnicHeader;
   String? customCnicFooter;
   bool customCnicShowFooter = true;
@@ -121,9 +127,23 @@ class AgreementCounterController extends ChangeNotifier {
         selectedTemplates = savedBundle;
       }
     }
+    if (draft.containsKey('customerAttachments') && draft['customerAttachments'] is List) {
+      customerAttachments = List<String>.from(draft['customerAttachments']);
+    }
+    if (draft.containsKey('temporaryAttachmentEdits') && draft['temporaryAttachmentEdits'] is Map) {
+      temporaryAttachmentEdits.clear();
+      (draft['temporaryAttachmentEdits'] as Map).forEach((k, v) {
+        final idxKey = int.tryParse(k.toString());
+        if (idxKey != null && v is Map) {
+          temporaryAttachmentEdits[idxKey] = Map<String, dynamic>.from(v);
+        }
+      });
+    }
     if (draft.containsKey('activePosOrderId')) {
       activePosOrderId = draft['activePosOrderId']?.toString();
     }
+    recalculateBundle();
+    notifyListeners();
   }
 
   void toggleTemplateSelection(String title) {
@@ -158,7 +178,7 @@ class AgreementCounterController extends ChangeNotifier {
     notifyListeners();
   }
   
-      void reorderTemplatesByIndex(int oldIndex, int newIndex) {
+  void reorderTemplatesByIndex(int oldIndex, int newIndex) {
     if (oldIndex < 0 || oldIndex >= availableTemplates.length) return;
     if (newIndex < 0) newIndex = 0;
     if (newIndex >= availableTemplates.length) {
@@ -169,11 +189,9 @@ class AgreementCounterController extends ChangeNotifier {
     availableTemplates.insert(newIndex, item);
     HiveBoxManager.getBox(BoxNames.appConfigBox)
         .put('counter_template_order', List<String>.from(availableTemplates));
-    if (selectedTemplates.isEmpty ||
-        (selectedTemplates.length == 1 &&
-            selectedTemplates.first != availableTemplates.first)) {
-      selectedTemplates = [availableTemplates.first];
-    }
+    selectedTemplates = [availableTemplates.first];
+    persistState();
+    recalculateBundle();
     notifyListeners();
   }
   void clearAllSelectedTemplates() {
@@ -208,6 +226,7 @@ class AgreementCounterController extends ChangeNotifier {
       paperSize: paperSize,
       customTemplateStamps: customTemplateStamps,
       attachmentPaths: customerAttachments,
+      temporaryAttachmentEdits: temporaryAttachmentEdits,
     );
     bundlePages = result.bundlePages;
     requiredFields = result.combinedRequiredFields;
@@ -229,6 +248,17 @@ class AgreementCounterController extends ChangeNotifier {
       activeDeal = null;
       tempDeliveryPhotoPaths = [];
       tempSignedDocPhotoPaths = [];
+      tempAudioPaths = [];
+      tempVideoPaths = [];
+      customerAttachments = [];
+      temporaryAttachmentEdits.clear();
+      customCnicCards = null;
+      customCnicHeader = null;
+      customCnicFooter = null;
+      customCnicShowFooter = true;
+      if (availableTemplates.isNotEmpty) {
+        selectedTemplates = [availableTemplates.first];
+      }
       currentFieldValues.addAll(mappedFields);
       recalculateBundle();
       persistState();
@@ -241,7 +271,10 @@ class AgreementCounterController extends ChangeNotifier {
     activeDeal = null;
     tempDeliveryPhotoPaths = [];
     tempSignedDocPhotoPaths = [];
+    tempAudioPaths = [];
+    tempVideoPaths = [];
     customerAttachments = [];
+    temporaryAttachmentEdits.clear();
     customCnicCards = null;
     customCnicHeader = null;
     customCnicFooter = null;
@@ -339,20 +372,40 @@ class AgreementCounterController extends ChangeNotifier {
       fieldValues: currentFieldValues,
       deliveryPhotoPaths: finalDelivery,
       signedDocPhotoPaths: finalSigned,
+      audioPaths: List<String>.from(tempAudioPaths),
+      videoPaths: List<String>.from(tempVideoPaths),
+      attachmentPaths: List<String>.from(customerAttachments),
+      attachmentEdits: temporaryAttachmentEdits.map((k, v) => MapEntry(k.toString(), Map<String, dynamic>.from(v))),
       activePosOrderId: activePosOrderId,
     );
     if (activePosOrderId != null && activePosOrderId!.isNotEmpty) {
       await CounterPosOrderService.markOrderAgreementCompleted(activePosOrderId!);
       activePosOrderId = null;
     }
-    activeDeal = deal;
+    activeDeal = null;
+    customCnicCards = null;
+    customCnicHeader = null;
+    customCnicFooter = null;
+    customCnicShowFooter = true;
+    currentFieldValues.clear();
+    customerAttachments.clear();
+    temporaryAttachmentEdits.clear();
+    tempDeliveryPhotoPaths = [];
+    tempSignedDocPhotoPaths = [];
+    tempAudioPaths = [];
+    tempVideoPaths = [];
+    if (availableTemplates.isNotEmpty) {
+      selectedTemplates = [availableTemplates.first];
+    }
+    recalculateBundle();
     persistState();
     notifyListeners();
     return deal;
   }
 
   void addCustomerAttachment(String path) { if (path.trim().isEmpty) return; customerAttachments.add(path.trim()); recalculateBundle(); notifyListeners(); }
-  void clearCustomerAttachments() { customerAttachments.clear(); recalculateBundle(); notifyListeners(); }
+  void removeCustomerAttachmentAt(int index) { if (index < 0 || index >= customerAttachments.length) return; customerAttachments.removeAt(index); temporaryAttachmentEdits.remove(index); recalculateBundle(); notifyListeners(); }
+  void clearCustomerAttachments() { customerAttachments.clear(); temporaryAttachmentEdits.clear(); recalculateBundle(); notifyListeners(); }
   void persistState() {
     final payload = CounterPayloadBuilder.buildDraftPayload(
       templateTitle: selectedTemplates.isNotEmpty ? selectedTemplates.first : '',
@@ -362,6 +415,13 @@ class AgreementCounterController extends ChangeNotifier {
     );
     payload['selected_templates_bundle'] = selectedTemplates;
     payload['activePosOrderId'] = activePosOrderId;
+    payload['customerAttachments'] = List<String>.from(customerAttachments);
+    payload['temporaryAttachmentEdits'] = temporaryAttachmentEdits.map((k, v) => MapEntry(k.toString(), v));
     CounterStorageHandlerService.saveDraftBatch(payload);
   }
 }
+
+
+
+
+

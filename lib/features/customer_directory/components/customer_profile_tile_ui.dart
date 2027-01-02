@@ -3,6 +3,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/box_names.dart';
 import '../../../core/database/hive_box_manager.dart';
 import '../../../core/models/customer_profile_model.dart';
+import '../../../core/widgets/clickable_phone_link_ui.dart';
 import '../../../core/widgets/portable_image_ui.dart';
 import '../../customer_detail/components/customer_media_viewer_modal_ui.dart';
 
@@ -33,7 +34,8 @@ class CustomerProfileTileUi extends StatelessWidget {
         final gCnic = raw['linkedGuarantorCnic']?.toString().trim() ?? '';
         String gPhoto = raw['linkedGuarantorPhotoUrl']?.toString().trim() ?? '';
         if (gPhoto.isEmpty && gCnic.isNotEmpty) {
-          final gProfile = custBox.get(gCnic);
+          final cleanKey = gCnic.replaceAll(RegExp(r'[^0-9]'), '');
+          final gProfile = custBox.get(cleanKey) ?? custBox.get(gCnic);
           if (gProfile is Map) {
             gPhoto = gProfile['photoUrl']?.toString().trim() ?? '';
           }
@@ -51,9 +53,19 @@ class CustomerProfileTileUi extends StatelessWidget {
     String? photoUrl,
     String personName, {
     bool isGuarantor = false,
+    bool isSupplier = false,
   }) {
     final url = photoUrl?.trim() ?? '';
     final bool hasImg = url.isNotEmpty && url != 'null';
+    final Color bg = isSupplier
+        ? const Color(0xFFFFFBEB)
+        : (isGuarantor ? Colors.indigo.shade50 : AppColors.warmTintEmerald);
+    final Color border = isSupplier
+        ? Colors.amber.shade700
+        : (isGuarantor ? Colors.indigo.shade400 : AppColors.primaryEmerald);
+    final IconData icon = isSupplier
+        ? Icons.storefront_rounded
+        : (isGuarantor ? Icons.shield_outlined : Icons.person);
     return GestureDetector(
       onTap: hasImg
           ? () => CustomerMediaViewerModalUi.show(
@@ -68,25 +80,16 @@ class CustomerProfileTileUi extends StatelessWidget {
           width: 68,
           height: 78,
           decoration: BoxDecoration(
-            color: isGuarantor
-                ? Colors.indigo.shade50
-                : AppColors.warmTintEmerald,
+            color: bg,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isGuarantor
-                  ? Colors.indigo.shade400
-                  : AppColors.primaryEmerald,
-              width: 1.5,
-            ),
+            border: Border.all(color: border, width: 1.5),
           ),
           child: PortableImageUi(
             pathOrUrl: url,
             fit: BoxFit.cover,
-            fallbackIcon: isGuarantor ? Icons.shield_outlined : Icons.person,
+            fallbackIcon: icon,
             fallbackIconSize: 38,
-            fallbackColor: isGuarantor
-                ? Colors.indigo.shade700
-                : AppColors.primaryEmerald,
+            fallbackColor: border,
           ),
         ),
       ),
@@ -127,18 +130,34 @@ class CustomerProfileTileUi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isGuarantor = customer.role.startsWith('ضامن');
+    final bool isSupplier =
+        customer.id.startsWith('SUP_') || customer.role.contains('سپلائر');
+    final bool isGuarantor = !isSupplier && customer.role.startsWith('ضامن');
     final linkedGuarantor =
-        isGuarantor ? <String, String>{} : _resolveLinkedGuarantor();
+        (isGuarantor || isSupplier) ? <String, String>{} : _resolveLinkedGuarantor();
+
+    final Color badgeBg = isSupplier
+        ? const Color(0xFFFEF3C7)
+        : (isGuarantor ? Colors.indigo.shade50 : AppColors.warmTintEmerald);
+    final Color badgeText = isSupplier
+        ? Colors.amber.shade900
+        : (isGuarantor ? Colors.indigo.shade800 : AppColors.primaryEmerald);
+    final String badgeLabel = isSupplier
+        ? 'سپلائر / ڈیلر'
+        : (isGuarantor ? 'ضامن' : 'گاہک');
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       elevation: 1.5,
-      color: isSelected ? AppColors.warmTintEmerald : AppColors.cardSurface,
+      color: isSelected
+          ? AppColors.warmTintEmerald
+          : (isSupplier ? const Color(0xFFFFFDF5) : AppColors.cardSurface),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color:
-              isSelected ? AppColors.primaryEmerald : AppColors.borderLight,
+          color: isSelected
+              ? AppColors.primaryEmerald
+              : (isSupplier ? Colors.amber.shade400 : AppColors.borderLight),
           width: isSelected ? 2.0 : 1.2,
         ),
       ),
@@ -167,6 +186,7 @@ class CustomerProfileTileUi extends StatelessWidget {
                     customer.photoUrl,
                     customer.fullName,
                     isGuarantor: isGuarantor,
+                    isSupplier: isSupplier,
                   ),
                   const SizedBox(width: 11),
                   Expanded(
@@ -190,25 +210,21 @@ class CustomerProfileTileUi extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: isGuarantor
-                                    ? Colors.indigo.shade50
-                                    : AppColors.warmTintEmerald,
+                                color: badgeBg,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                isGuarantor ? 'ضامن' : 'گاہک',
+                                badgeLabel,
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w900,
-                                  color: isGuarantor
-                                      ? Colors.indigo.shade800
-                                      : AppColors.primaryEmerald,
+                                  color: badgeText,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        if (customer.fatherName.isNotEmpty) ...[
+                        if (!isSupplier && customer.fatherName.isNotEmpty) ...[
                           const SizedBox(height: 2),
                           Text(
                             'ولدیت: ${customer.fatherName}',
@@ -225,21 +241,10 @@ class CustomerProfileTileUi extends StatelessWidget {
                           runSpacing: 5,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            _buildClickableCnicBadge(
-                              customer.cnic,
-                              isGuarantor
-                                  ? Colors.indigo.shade800
-                                  : AppColors.primaryEmerald,
-                            ),
+                            if (!isSupplier)
+                              _buildClickableCnicBadge(customer.cnic, badgeText),
                             if (customer.phone.isNotEmpty)
-                              Text(
-                                'فون: ${customer.phone}',
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.textDark,
-                                ),
-                              ),
+                              ClickablePhoneLinkUi(phone: customer.phone, prefixLabel: 'فون:', fontSize: 13.5, color: AppColors.textDark),
                           ],
                         ),
                       ],

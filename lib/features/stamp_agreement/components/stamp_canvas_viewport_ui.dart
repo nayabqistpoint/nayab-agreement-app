@@ -26,7 +26,7 @@ class StampCanvasViewportUi extends StatelessWidget {
       minScale: 0.6,
       maxScale: 3.0,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 24.0),
+        padding: const EdgeInsets.only(top: 6.0, bottom: 24.0),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -40,6 +40,7 @@ class StampCanvasViewportUi extends StatelessWidget {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 24.0),
                 child: StampCanvasSheetUi(
+                  showRedBox: controller.showRedBox,
                   controller: controller,
                   sheetWidth: sheetW,
                   sheetHeight: sheetH,
